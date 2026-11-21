@@ -1,0 +1,25 @@
+{
+  "short_name": "Oraya Beauty",
+  "name": "Oraya Beauty — Premium Home Salon",
+  "icons": [
+    {
+      "src": "brand/oraya-mark.png",
+      "sizes": "256x256",
+      "type": "image/png"
+    },
+    {
+      "src": "brand/oraya-icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "brand/oraya-icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#f5eade",
+  "background_color": "#FDF8F6"
+}

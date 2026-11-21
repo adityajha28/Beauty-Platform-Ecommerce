@@ -1,0 +1,41 @@
+{
+  "name": "beauty-platform-backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "db:setup": "node scripts/setup-database.js",
+    "db:seed": "node scripts/seed-admin.js",
+    "db:migrate-admin-email": "node scripts/migrate-admin-email.js",
+    "db:seed:services": "node scripts/seed-services.js",
+    "db:seed:content": "node scripts/seed-content.js",
+    "test:services": "node scripts/test-services-bookings.js",
+    "whatsapp:test": "node scripts/test-whatsapp-otp.js",
+    "test": "node --test test/*.test.js",
+    "db:plan": "node scripts/setup-database.js --dry-run",
+    "env:init": "node scripts/init-local-env.js",
+    "db:seed:demo": "node scripts/seed-demo.js",
+    "test:integration": "node --test test/dynamodb.integration.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1020.0",
+    "@aws-sdk/client-s3": "^3.1175.0",
+    "@aws-sdk/lib-dynamodb": "^3.1048.0",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.3.1",
+    "express": "^4.22.1",
+    "express-rate-limit": "^8.3.2",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "uuid": "^13.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

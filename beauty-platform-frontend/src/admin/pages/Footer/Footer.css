@@ -1,0 +1,13 @@
+.admin-footer-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 18px; }
+.admin-footer-editor .admin-card h2 { font-size: 18px; margin: 0 0 16px; }
+.admin-footer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.admin-footer-help { color: #64748b; font-size: 13px; }
+.admin-footer-link-row { border: 1px solid #e2e8f0; padding: 12px; border-radius: 10px; margin-bottom: 14px; min-width: 0; }
+.admin-footer-link-row legend { float: none; width: auto; margin: 0; padding: 0 6px; font-size: 13px; }
+.admin-footer-link-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.admin-footer-link-actions label { margin-right: auto; }
+.admin-footer-preview { margin-top: 20px; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+.admin-footer-preview summary, .admin-footer-editor details > summary { padding: 12px 0; cursor: pointer; font-weight: 600; }
+.admin-footer-preview > summary { padding-inline: 16px; }
+.admin-footer-editor .admin-form .admin-footer-preview a { text-decoration: none; }
+@media (max-width: 700px) { .admin-footer-grid { grid-template-columns: 1fr; } }

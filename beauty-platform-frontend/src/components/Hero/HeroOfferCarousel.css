@@ -1,0 +1,35 @@
+.hero-offer-strip { flex-shrink: 0; padding: 0 16px 8px; background: #fcf7f2; color: #56382b; }
+.hero-offer-inner { max-width: 720px; margin: 0 auto; }
+.hero-offer-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.hero-offer-toolbar h2 { margin: 0; font: 600 14px var(--sans, sans-serif); }
+.hero-offer-toolbar h2 span { margin-left: 8px; color: #876a58; font-size: 11px; font-weight: 400; white-space: nowrap; }
+.hero-offer-controls { display: flex; flex-shrink: 0; }
+.hero-offer-controls button { width: 36px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #74382f; font-size: 24px; cursor: pointer; }
+.hero-offer-controls button:nth-child(2):not(:last-child) { font-size: 15px; }
+.hero-offer-controls button:hover { background: #eedfd2; }
+.hero-offer-window { overflow: hidden; border-radius: 14px; border: 1px solid #e6d3bc; touch-action: pan-y; }
+.hero-offer-track { display: flex; transition: transform 550ms cubic-bezier(.22,.61,.36,1); }
+.hero-offer-slide { flex: 0 0 100%; min-width: 0; display: flex; }
+.hero-offer-banner { width: 100%; height: 92px; display: flex; align-items: center; gap: 14px; padding: 8px 14px; color: #56382b; background: linear-gradient(110deg, #f4e3c4, #fff6e7); text-decoration: none; }
+.hero-offer-slide:nth-child(even) .hero-offer-banner { background: linear-gradient(110deg, #f1dcd7, #fff4ec); }
+.hero-offer-banner:hover { color: #74382f; }
+.hero-offer-banner > img { width: 52px; height: 52px; flex-shrink: 0; object-fit: cover; border-radius: 10px; }
+.hero-offer-percent { flex-shrink: 0; min-width: 52px; font: 700 24px var(--sans, sans-serif); color: #74382f; }
+.hero-offer-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.hero-offer-badge { font-size: 9px; font-weight: 700; letter-spacing: .09em; color: #805b32; }
+.hero-offer-text > strong { font: 600 15px/1.25 var(--sans, sans-serif); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hero-offer-description { display: none; }
+.hero-offer-code { font-size: 11px; line-height: 1.5; }
+.hero-offer-code b { display: inline; border-bottom: 1px dashed #9d7050; letter-spacing: .04em; }
+.hero-offer-arrow { margin-left: auto; flex-shrink: 0; font-size: 22px; }
+.hero-offer-controls button:focus-visible { outline: 2px solid #74382f; outline-offset: -3px; }
+.hero-offer-banner:focus-visible { outline: 2px solid #74382f; outline-offset: -4px; }
+@media (max-width: 480px) {
+  .hero-offer-banner { padding: 6px 10px; gap: 8px; }
+  .hero-offer-banner > img { width: 42px; height: 42px; }
+  .hero-offer-percent { min-width: 42px; font-size: 20px; }
+  .hero-offer-text > strong { font-size: 13px; }
+  .hero-offer-code { font-size: 10px; }
+  .hero-offer-arrow { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-offer-track { transition: none; } }

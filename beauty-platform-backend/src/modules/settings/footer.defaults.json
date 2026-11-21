@@ -1,0 +1,40 @@
+{
+  "logoUrl": "",
+  "logoAlt": "Oraya Beauty",
+  "description": "Redefining luxury beauty. Premium salon services and exclusive cosmetics curated for your perfect glow.",
+  "tagline": "Nagpur · Since 2024",
+  "ctaEnabled": true,
+  "ctaTitle": "Your glow, our craft",
+  "ctaText": "Book salon services or shop premium cosmetics today.",
+  "ctaLabel": "Book Now",
+  "ctaLink": "/services",
+  "exploreTitle": "Explore",
+  "careTitle": "Client Care",
+  "contactTitle": "Contact Us",
+  "phone": "+91 92724 73557",
+  "email": "hello@orayabeauty.com",
+  "address": "Premium Arcade, Nagpur, MH",
+  "copyrightText": "© {year} Oraya Beauty. All rights reserved.",
+  "exploreLinks": [
+    { "label": "Home", "url": "/", "isActive": true },
+    { "label": "Salon Services", "url": "/services", "isActive": true },
+    { "label": "Cosmetics Store", "url": "/products", "isActive": true },
+    { "label": "Wishlist", "url": "/wishlist", "isActive": true },
+    { "label": "Careers", "url": "/careers", "isActive": true }
+  ],
+  "careLinks": [
+    { "label": "My Account", "url": "/profile", "isActive": true },
+    { "label": "Shopping Cart", "url": "/cart", "isActive": true },
+    { "label": "Checkout", "url": "/checkout", "isActive": true },
+    { "label": "Support", "url": "mailto:hello@orayabeauty.com", "isActive": true }
+  ],
+  "legalLinks": [
+    { "label": "Privacy Policy", "url": "/privacy", "isActive": true },
+    { "label": "Terms of Service", "url": "/terms", "isActive": true }
+  ],
+  "socialLinks": [
+    { "label": "Instagram", "url": "https://www.instagram.com/_.orayabeauty._?igsh=ZHV2OG0zYm41ZjVr&utm_source=qr", "icon": "instagram", "isActive": true },
+    { "label": "WhatsApp", "url": "https://wa.me/919272473557", "icon": "whatsapp", "isActive": true },
+    { "label": "Facebook", "url": "https://facebook.com", "icon": "facebook", "isActive": true }
+  ]
+}

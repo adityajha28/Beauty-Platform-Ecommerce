@@ -1,0 +1,16 @@
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    container_name: beauty-dynamodb
+    # DynamoDB Local must be able to write its Docker-managed data volume.
+    user: '0:0'
+    command: '-jar DynamoDBLocal.jar -sharedDb -dbPath ./data'
+    working_dir: /home/dynamodblocal
+    ports:
+      - '127.0.0.1:8000:8000'
+    volumes:
+      - dynamodb-data:/home/dynamodblocal/data
+    restart: unless-stopped
+
+volumes:
+  dynamodb-data:

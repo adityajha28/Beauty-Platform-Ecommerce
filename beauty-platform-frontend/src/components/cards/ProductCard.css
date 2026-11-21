@@ -1,0 +1,131 @@
+/* src/components/cards/ProductCard.css */
+.app-prod-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 8px;
+  border: 1px solid rgba(0,0,0,0.03);
+  box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: box-shadow 0.3s ease;
+}
+.app-prod-card:hover {
+  box-shadow: 0 12px 30px rgba(192, 57, 90, 0.08);
+}
+
+.app-prod-img-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1/1; /* Perfect square for products */
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--off, #F7F0F3);
+  margin-bottom: 10px;
+}
+.app-prod-img-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.app-prod-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: var(--ink, #2E1320);
+  color: white;
+  font-size: 0.55rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.app-prod-wish-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.3);
+  backdrop-filter: blur(8px);
+  border: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.app-prod-wish-btn svg { width: 14px; height: 14px; transition: 0.2s; }
+
+.app-prod-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 0 4px;
+}
+
+.app-prod-cat {
+  font-size: 0.55rem;
+  font-weight: 800;
+  color: var(--muted, #8E6070);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+
+.app-prod-title {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0 0 4px 0;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.app-prod-rating { margin-bottom: auto; padding-bottom: 8px; }
+
+.app-prod-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px dashed rgba(0,0,0,0.08);
+  padding-top: 8px;
+}
+
+.app-prod-price {
+  font-family: var(--serif);
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--r, #C0395A);
+}
+
+.app-prod-add-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: white;
+  border: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: 0.3s;
+}
+.app-prod-add-btn.loading { background: var(--muted); }
+.app-prod-add-btn svg { width: 16px; height: 16px; }
+
+/* ─── MOBILE SIZING ─── */
+@media (max-width: 768px) {
+  .app-prod-card { padding: 6px; border-radius: 14px; }
+  .app-prod-img-box { border-radius: 10px; }
+  .app-prod-title { font-size: 0.8rem; }
+  .app-prod-price { font-size: 0.95rem; }
+  .app-prod-add-btn { width: 28px; height: 28px; border-radius: 8px; }
+  .app-prod-add-btn svg { width: 14px; height: 14px; }
+}

@@ -1,0 +1,11 @@
+import CustomerDialog from './CustomerDialog';
+import CatalogImage from './CatalogImage';
+import { ItemReviews, RatingSummary, ReviewButton } from '../reviews/ReviewExperience';
+import NotifyButton from '../availability/NotifyButton';
+import { isUnavailable } from '../../utils/availability';
+export default function ProductDetails({ product, onClose, onAdd, paused }) {
+  return <CustomerDialog title={product.name} onClose={onClose} wide footer={isUnavailable(product, 'product') ? <NotifyButton type="product" item={product} /> : <><strong>₹{Number(product.price).toLocaleString('en-IN')}</strong><button type="button" className="catalog-primary" disabled={paused} onClick={onAdd}>{paused ? 'Orders paused' : 'Add to cart'}</button></>}>
+    <div className="catalog-detail-grid"><CatalogImage className="catalog-detail-image catalog-product-image" src={product.image} alt={product.name} /><div className="catalog-dialog-body"><span className="catalog-eyebrow">{product.category || 'Beauty essentials'}</span><h3>{product.name}</h3><RatingSummary type="product" id={product.id} /><p className="catalog-detail-price">₹{Number(product.price).toLocaleString('en-IN')}{product.originalPrice > product.price && <small>MRP <del>₹{product.originalPrice}</del></small>}</p><p>{product.description || 'Browse the product information below. Contact us if you need more details before ordering.'}</p><p>{isUnavailable(product, 'product') ? 'Currently out of stock' : 'In stock'}{product.stock > 0 && product.stock <= 5 && !isUnavailable(product, 'product') ? ` · Only ${product.stock} left` : ''}</p><ReviewButton type="product" item={product} /></div></div>
+    <div className="catalog-dialog-body catalog-detail-sections">{[['Product details', product.details], ['Ingredients', product.ingredients], ['How to use', product.howToUse]].filter(([, text]) => text).map(([title, text]) => <section key={title}><h3>{title}</h3><p>{Array.isArray(text) ? text.join('\n') : text}</p></section>)}<section><h3>Before you order</h3><p>Choose your delivery address at checkout to review your delivery fee, eligible offers, and final total. Check the product label for suitability and usage instructions.</p></section><ItemReviews type="product" item={product} /></div>
+  </CustomerDialog>;
+}

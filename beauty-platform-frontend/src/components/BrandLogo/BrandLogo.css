@@ -1,0 +1,32 @@
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  max-width: 100%;
+  text-decoration: none;
+  border-radius: 50%;
+  transition: transform 180ms ease;
+}
+.brand-logo:hover { transform: translateY(-1px); }
+.brand-logo:focus-visible { outline: 2px solid #8b463b; outline-offset: 4px; }
+.brand-logo-img {
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #4b281a;
+  box-shadow: 0 2px 8px rgb(68 36 22 / 12%);
+}
+.brand-logo-img--sm { width: 44px; height: 44px; }
+.brand-logo-img--md { width: 52px; height: 52px; }
+.brand-logo-img--lg { width: 72px; height: 72px; }
+.brand-logo--nav .brand-logo-img { width: 56px; height: 56px; }
+.brand-logo--footer .brand-logo-img { width: 64px; height: 64px; }
+@media (max-width: 768px) {
+  .brand-logo--nav .brand-logo-img { width: 48px; height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-logo { transition: none; }
+}
