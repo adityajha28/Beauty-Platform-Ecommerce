@@ -7,7 +7,7 @@ import orayaLogoLegacy from "../assets/images/oraya-logo.jpeg";
 export const orayaLogo = orayaLogoMark;
 
 export const BRAND_NAME = "Oraya Beauty";
-export const BRAND_TAGLINE = "Nagpur's finest at your doorstep";
+export const BRAND_TAGLINE = "Thoughtful beauty care, at home in Nagpur";
 
 export const INSTAGRAM_URL =
   "https://www.instagram.com/_.orayabeauty._?igsh=ZHV2OG0zYm41ZjVr&utm_source=qr";
@@ -19,6 +19,6 @@ export const WHATSAPP_MESSAGE =
 export const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`;
 
 export const CONTACT_PHONE_DISPLAY = "+91 92724 73557";
-export const CONTACT_EMAIL = "hello@orayabeauty.com";
+export const CONTACT_EMAIL = "support@orayabeauty.in";
 
 export { orayaLogoMark, orayaLogoHorizontal, orayaLogoLegacy };

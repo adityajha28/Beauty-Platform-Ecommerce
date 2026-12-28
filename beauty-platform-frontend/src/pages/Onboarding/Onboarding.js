@@ -1,3 +1,4 @@
+import useOperationsStatus from '../../hooks/useOperationsStatus';
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams, Navigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -10,6 +11,7 @@ import { SERVICE_AREA_LABEL } from "../../constants/location";
 import "./Onboarding.css";
 
 export default function Onboarding() {
+  const { productStoreEnabled } = useOperationsStatus();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { saveAddress, phone, updateProfile: syncProfile } = useUser();
@@ -89,7 +91,7 @@ export default function Onboarding() {
             <div className="onboard-hero">
               <span className="onboard-emoji" aria-hidden="true">👋</span>
               <h1>Complete your profile</h1>
-              <p>Tell us a bit about you before we set up delivery in {SERVICE_AREA_LABEL}.</p>
+              <p>Share a few details to help us arrange your appointments and deliveries in {SERVICE_AREA_LABEL}.</p>
             </div>
 
             <form className="uc-form" onSubmit={handleProfileNext}>
@@ -120,7 +122,7 @@ export default function Onboarding() {
             <div className="onboard-hero">
               <span className="onboard-emoji" aria-hidden="true">📍</span>
               <h1>Add your address</h1>
-              <p>We serve <strong>{SERVICE_AREA_LABEL}</strong> for salon at-home & product delivery.</p>
+              <p>We serve <strong>{SERVICE_AREA_LABEL}</strong> with at-home beauty services{productStoreEnabled && ' and product delivery'}.</p>
             </div>
             <AddressForm onSubmit={handleSaveAddress} disabled={saving} submitLabel="Finish & go to account" />
             <button type="button" className="onboard-back-link" onClick={() => setStep(1)}>

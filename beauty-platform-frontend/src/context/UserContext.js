@@ -5,6 +5,7 @@ import { userStorage } from "../utils/userStorage";
 import * as userService from "../services/userService";
 import { fetchActiveCoupons } from "../services/couponService";
 import { getUserOrders } from "../services/orderService";
+import useOperationsStatus from "../hooks/useOperationsStatus";
 import { getUserBookings } from "../services/bookingService";
 import { getUserRefunds } from "../services/refundService";
 
@@ -17,6 +18,7 @@ export const useUser = () => {
 };
 
 export function UserProvider({ children }) {
+  const { productStoreEnabled } = useOperationsStatus();
   const [profile, setProfile] = useState(null);
   const [addresses, setAddresses] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -41,7 +43,7 @@ export function UserProvider({ children }) {
       const [p, addr, ord, bkg, ref, cpn] = await Promise.all([
         userService.fetchProfile(),
         userService.fetchAddresses(),
-        getUserOrders(),
+        productStoreEnabled ? getUserOrders() : [],
         getUserBookings(),
         getUserRefunds(),
         fetchActiveCoupons(),
@@ -67,7 +69,7 @@ export function UserProvider({ children }) {
     } finally {
       if (tokenStorage.getAccess('customer') === customerToken) setLoading(false);
     }
-  }, []);
+  }, [productStoreEnabled]);
 
   useEffect(() => {
     if (isLoggedIn) hydrate();
@@ -98,10 +100,11 @@ export function UserProvider({ children }) {
   }, []);
 
   const refreshOrders = useCallback(async () => {
+    if (!productStoreEnabled) return [];
     const ord = await getUserOrders();
     setOrders(ord);
     return ord;
-  }, []);
+  }, [productStoreEnabled]);
 
   const refreshBookings = useCallback(async () => {
     const bkg = await getUserBookings();
@@ -110,8 +113,9 @@ export function UserProvider({ children }) {
   }, []);
 
   const refreshRefunds = useCallback(async () => {
+    const session = tokenStorage.getAccess('customer');
     const ref = await getUserRefunds();
-    setRefunds(ref);
+    if (session && tokenStorage.getAccess('customer') === session) setRefunds(ref);
     return ref;
   }, []);
 

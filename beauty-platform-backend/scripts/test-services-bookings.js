@@ -92,15 +92,8 @@ async function main() {
     appointmentTime: slot,
     notes: 'API test',
   });
-  if (simple.status === 201 && simple.data?.booking?.id) {
-    ok('POST /bookings (guest)');
-  } else fail('POST /bookings', `${simple.status} ${JSON.stringify(simple.data)}`);
-
-  /* Slot should be taken now */
-  const slots2 = await req('GET', `/bookings/slots?date=${dateStr}`);
-  if (!slots2.data?.slots?.includes(slot)) {
-    ok('Slot removed after booking');
-  } else fail('Slot conflict check', `slot ${slot} still available`);
+  if (simple.status === 401) ok('Guest booking requires authentication');
+  else fail('Guest booking authorization', simple.status);
 
   /* Admin login */
   const login = await req('POST', '/auth/admin/login', {
@@ -124,27 +117,10 @@ async function main() {
   if (adminCats.status === 200) ok('GET /admin/service-categories');
   else fail('GET /admin/service-categories', adminCats.status);
 
-  /* Pause bookings */
-  const pause = await req('PUT', '/admin/operations', { servicesOpen: false }, adminToken);
-  if (pause.status === 200 && pause.data?.operations?.servicesOpen === false) ok('PUT /admin/operations (pause)');
-  else fail('PUT /admin/operations', JSON.stringify(pause.data));
-
-  const blocked = await req('POST', '/bookings', {
-    fullName: 'Blocked',
-    phone: '+919888888888',
-    appointmentDate: dateStr,
-    appointmentTime: slots2.data?.slots?.[0] || '11:00 AM',
-    serviceName: 'Should fail',
-  });
-  if (blocked.status === 403) ok('Bookings blocked when services paused');
-  else fail('Bookings pause enforcement', blocked.status);
-
-  await req('PUT', '/admin/operations', { servicesOpen: true }, adminToken);
-
   /* Customer flow would need OTP - skip full checkout but verify 401 */
   const checkoutNoAuth = await req('POST', '/bookings/checkout', {
     date: dateStr,
-    slot: slots2.data?.slots?.[0],
+    slot,
     items: [{ id: 'svc_party_makeup', quantity: 1 }],
     address: { city: 'Nagpur' },
   });

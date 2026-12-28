@@ -14,7 +14,6 @@ const KEYS = {
   heroSlides: "oraya_cms_hero_slides",
   makeupBanners: "oraya_cms_makeup_banners",
   reviews: "oraya_cms_reviews",
-  adminNotifications: "oraya_admin_notifications",
   adminUsers: "oraya_admin_users_mirror",
   operations: "oraya_cms_operations",
   bookingSlots: "oraya_cms_booking_slots",
@@ -22,6 +21,8 @@ const KEYS = {
 };
 
 export const DEFAULT_OPERATIONS = {
+  productStoreEnabled: false,
+  revision: 0,
   servicesOpen: true,
   productsOpen: true,
   serviceMessage: "Service bookings are temporarily paused. Please check back soon.",
@@ -29,16 +30,6 @@ export const DEFAULT_OPERATIONS = {
   globalBanner: "",
   updatedAt: null,
 };
-
-export function getOperationsStatus() {
-  const raw = localStorage.getItem(KEYS.operations);
-  if (!raw) return { ...DEFAULT_OPERATIONS };
-  try {
-    return { ...DEFAULT_OPERATIONS, ...JSON.parse(raw) };
-  } catch {
-    return { ...DEFAULT_OPERATIONS };
-  }
-}
 
 export function getBookingSlots() {
   const raw = localStorage.getItem(KEYS.bookingSlots);
@@ -68,12 +59,9 @@ export function setBookingSlots(slots) {
 }
 
 export function setOperationsStatus(next) {
-  const merged = {
-    ...getOperationsStatus(),
-    ...next,
-    updatedAt: new Date().toISOString(),
-  };
-  localStorage.setItem(KEYS.operations, JSON.stringify(merged));
+  const merged = { ...DEFAULT_OPERATIONS, ...next, productStoreEnabled: next.productStoreEnabled === true };
+  // Cross-tab refresh signal only. Storage never grants store access.
+  try { localStorage.setItem(KEYS.operations, String(merged.revision)); } catch { /* Storage may be disabled. */ }
   /* Notify same-tab listeners (storage event only fires cross-tab) */
   window.dispatchEvent(new CustomEvent("oraya:operations", { detail: merged }));
   return merged;
@@ -121,18 +109,6 @@ export function removeItem(key, id) {
 
 export function getPublished(key) {
   return read(key).filter((x) => x.isActive !== false && x.status !== "draft");
-}
-
-export function pushAdminNotification(notification) {
-  const list = read(KEYS.adminNotifications);
-  const entry = {
-    id: uid("ntf"),
-    read: false,
-    createdAt: new Date().toISOString(),
-    ...notification,
-  };
-  write(KEYS.adminNotifications, [entry, ...list].slice(0, 200));
-  return entry;
 }
 
 function seedIfNeeded() {

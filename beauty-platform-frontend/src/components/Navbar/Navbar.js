@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useCart } from "../../context/CartContext";
 import { useWishlist } from "../../context/WishlistContext";
+import useOperationsStatus from '../../hooks/useOperationsStatus';
 import useSession from "../../auth/hooks/useSession";
 import { useUser } from "../../context/UserContext";
 import authService from "../../auth/services/authService";
@@ -96,8 +97,8 @@ const IcoProducts = () => (
 
 const CUSTOMER_MENU = [
   { to: "/account", label: "Your account", Icon: IcoAccount },
-  { to: "/profile?tab=orders", label: "Orders", Icon: IcoBox },
-  { to: "/profile?tab=bookings", label: "Bookings", Icon: IcoCalendar },
+  { to: "/orders", label: "Your orders", Icon: IcoBox },
+  { to: "/bookings", label: "Your bookings", Icon: IcoCalendar },
   { to: "/wishlist", label: "Wishlist", Icon: IcoHeart },
   { to: "/profile?tab=addresses", label: "Addresses", Icon: IcoPin },
   { to: "/profile?tab=coupons", label: "Coupons", Icon: IcoGift },
@@ -117,6 +118,7 @@ const initials = (n = "") => n.trim().split(/\s+/).map(w => w[0]).join("").slice
    NAVBAR COMPONENT
 ═══════════════════════════════════════════════════════════ */
 export default function Navbar() {
+  const { productStoreEnabled } = useOperationsStatus();
   const navigate  = useNavigate();
   const location  = useLocation();
   const { cartCount, setCartOpen } = useCart();
@@ -209,7 +211,7 @@ export default function Navbar() {
 
   const isActive = useCallback((to) => to === "/" ? location.pathname === "/" : location.pathname.startsWith(to), [location.pathname]);
 
-  const menuItems = role === "admin" ? ADMIN_MENU : CUSTOMER_MENU;
+  const menuItems = role === "admin" ? ADMIN_MENU : CUSTOMER_MENU.filter(item => productStoreEnabled || !['/orders', '/wishlist'].includes(item.to));
   const displayName = userName?.trim() || (role === "admin" ? "Admin" : "Guest");
   const firstName = displayName.split(/\s+/)[0];
 
@@ -302,6 +304,7 @@ export default function Navbar() {
               <li key={to}>
                 <Link to={to} className={isActive(to) ? "active" : ""}>
                   {label}
+                  {to === '/products' && !productStoreEnabled && <small className="store-soon-badge">Coming Soon</small>}
                   {isActive(to) && <span className="link-bar" aria-hidden="true" />}
                 </Link>
               </li>
@@ -309,7 +312,7 @@ export default function Navbar() {
           </ul>
 
           <div className="nav-end">
-            {role !== "admin" && (
+            {role !== "admin" && productStoreEnabled && (
               <Link
                 to="/wishlist"
                 className={`nav-icon-btn nav-wishlist-btn${location.pathname === "/wishlist" ? " active" : ""}`}
@@ -325,13 +328,17 @@ export default function Navbar() {
             )}
 
             {role !== "admin" && (
-              <button className={`nav-icon-btn${cartBounce ? " cart-bounce" : ""}`} onClick={() => setCartOpen(true)} aria-label="Cart">
+              <button className={`nav-icon-btn${cartBounce ? " cart-bounce" : ""}`} onClick={() => ["/", "/products", "/services"].includes(location.pathname) ? setCartOpen(true) : navigate("/cart")} aria-label="Cart">
                 <IcoCart />
                 {cartCount > 0 && <span className="cart-badge" aria-hidden="true">{cartCount > 99 ? "99+" : cartCount}</span>}
               </button>
             )}
 
-            {/* Desktop Auth - Hidden on Mobile */}
+            {isMobile && (isLoggedIn ? (
+              <Link className="nav-mobile-account" to="/account" aria-label="Your account, signed in">
+                <IcoUser /><span aria-hidden="true" />
+              </Link>
+            ) : <Link className="nav-mobile-signin" to={'/auth?mode=login&redirect=' + encodeURIComponent(location.pathname + location.search)}>Sign in / Join</Link>)}
             {!isLoggedIn ? (
               <div className="nav-auth-pair">
                 <button className="btn-login"  onClick={() => navigate("/auth?mode=login")}>Login</button>

@@ -42,7 +42,7 @@ export default function SuccessView({
         <div className="success-title">
           {isAdmin
             ? <>Access <em style={{ fontStyle: 'italic', color: 'var(--gold)' }}>Granted</em></>
-            : <>You're <em style={{ fontStyle: 'italic', color: 'var(--r)' }}>in!</em></>
+            : <>Welcome to <em style={{ fontStyle: 'italic', color: 'var(--r)' }}>Oraya</em></>
           }
         </div>
 

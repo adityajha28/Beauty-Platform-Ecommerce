@@ -11,7 +11,7 @@ export default function ProductsSection({ products = [] }) {
         <div className="sec-header-flex">
           <div>
             <h2 className="sec-title">Featured <em>Products</em></h2>
-            <p className="sec-subtitle">Curated premium cosmetics.</p>
+            <p className="sec-subtitle">Carefully selected essentials for your beauty routine.</p>
           </div>
           <a href="/products" className="view-all-link">View All</a>
         </div>

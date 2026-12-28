@@ -1,14 +1,13 @@
-const { v4: uuidv4 } = require('uuid');
 const bookingsRepo = require('./bookings.repository');
 const servicesService = require('../services/services.service');
-const { DEFAULT_SLOTS } = require('../../constants/bookingSlots');
 const { normalizeSlot, sanitizeSlotList } = require('../../utils/bookingSlotUtils');
 const AppError = require('../../utils/appError');
 
+const policy = require('./bookingPolicy');
 const CANCELLED = new Set(['cancelled', 'refund_pending', 'refunded']);
 
 function todayISO() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  return policy.localDate();
 }
 
 function assertFutureDate(dateStr) {
@@ -43,9 +42,10 @@ async function assertSlotAvailable(date, slot) {
     throw new AppError('Invalid time slot selected', 400);
   }
 
+  if (policy.appointment(date, normalized) - Date.now() < policy.HOUR) throw new AppError('Choose a slot at least one hour from now', 409);
   const existing = await bookingsRepo.listByDate(date);
   const taken = existing
-    .filter((b) => !CANCELLED.has(b.status))
+    .filter((b) => !CANCELLED.has(b.status) && !policy.expired(b))
     .map((b) => normalizeSlot(b.slot) || b.slot);
 
   const slotKey = normalized || slot;
@@ -54,42 +54,9 @@ async function assertSlotAvailable(date, slot) {
   }
 }
 
-function buildBookingRecord(payload, userId = null) {
-  const id = payload.id || `bkg_${uuidv4()}`;
-  const now = new Date().toISOString();
-
-  const record = {
-    id: `bkg_${uuidv4()}`,
-    ...(userId ? { userId } : {}),
-    type: payload.type || 'service',
-    serviceName: payload.serviceName || '',
-    items: payload.items || [],
-    subtotal: Number(payload.subtotal) || 0,
-    discount: Number(payload.discount) || 0,
-    total: Number(payload.total ?? payload.amount) || 0,
-    amount: Number(payload.amount ?? payload.total) || 0,
-    ...(payload.couponCode ? { couponCode: payload.couponCode } : {}),
-    paymentMethod: payload.paymentMethod || 'ONLINE',
-    ...(payload.paymentId ? { paymentId: payload.paymentId } : {}),
-    paymentStatus: 'pending',
-    date: payload.date || payload.appointmentDate,
-    bookingDate: payload.date || payload.appointmentDate,
-    slot: payload.slot || payload.appointmentTime,
-    ...(payload.address ? { address: payload.address } : {}),
-    customer: payload.customer || {
-      name: payload.fullName,
-      phone: payload.phone,
-    },
-    status: payload.status || 'pending',
-    notes: payload.notes || '',
-    ...(payload.selectedServices ? { selectedServices: payload.selectedServices } : {}),
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  return record;
-}
-
+exports.assertSlotAvailable = assertSlotAvailable;
+exports.assertFutureDate = assertFutureDate;
+exports.assertBookingsOpen = assertBookingsOpen;
 exports.getConfiguredSlots = getConfiguredSlots;
 
 exports.getAvailableSlots = async (date) => {
@@ -97,9 +64,9 @@ exports.getAvailableSlots = async (date) => {
   const master = await getConfiguredSlots();
   const bookings = await bookingsRepo.listByDate(date);
   const taken = new Set(
-    bookings.filter((b) => !CANCELLED.has(b.status)).map((b) => normalizeSlot(b.slot))
+    bookings.filter((b) => !CANCELLED.has(b.status) && !policy.expired(b)).map((b) => normalizeSlot(b.slot))
   );
-  return master.filter((s) => !taken.has(s));
+  return master.filter((s) => !taken.has(s) && policy.appointment(date, s) - Date.now() >= policy.HOUR);
 };
 
 exports.adminGetBookingSlots = async () => {
@@ -120,43 +87,6 @@ exports.adminSetBookingSlots = async (body) => {
   return { slots: value.slots, updatedAt: value.updatedAt };
 };
 
-exports.createSimpleBooking = async (body) => {
-  await assertBookingsOpen();
-  if (body.serviceId) await servicesService.resolveServicesFromCartItems([{ id: body.serviceId, quantity: 1 }]);
-
-  if (!body.fullName?.trim() || !body.phone?.trim()) {
-    throw new AppError('Name and phone are required', 400);
-  }
-  if (!body.appointmentDate || !body.appointmentTime) {
-    throw new AppError('Appointment date and time are required', 400);
-  }
-
-  assertFutureDate(body.appointmentDate);
-  await assertSlotAvailable(body.appointmentDate, body.appointmentTime);
-
-  const booking = buildBookingRecord({
-    ...body,
-    date: body.appointmentDate,
-    slot: body.appointmentTime,
-    serviceName: body.serviceName || 'Service enquiry',
-    status: 'pending',
-    customer: { name: body.fullName.trim(), phone: body.phone.trim() },
-  });
-
-  await bookingsRepo.create(booking);
-  await bookingsRepo.createNotification({
-    id: `ntf_${uuidv4()}`,
-    type: 'booking',
-    title: 'New booking request',
-    message: `${booking.serviceName} · ${booking.date} ${booking.slot}`,
-    payload: { id: booking.id },
-    read: false,
-    createdAt: booking.createdAt,
-  });
-
-  return booking;
-};
-
 exports.createCustomPackageBooking = async (body, userId = null) => {
   const selected = body.packageServiceIds || body.selectedServices || body.services;
   const ids = Array.isArray(selected) ? selected.map((service) => typeof service === 'string' ? service : service?.id) : selected;
@@ -164,7 +94,7 @@ exports.createCustomPackageBooking = async (body, userId = null) => {
     ...body,
     date: body.date || body.bookingDate,
     slot: body.slot || body.bookingTime,
-    paymentMethod: body.paymentMethod || 'COD',
+    paymentMethod: body.paymentMethod || 'RAZORPAY',
     items: [{ id: 'special-pkg', quantity: 1, packageServiceIds: ids }],
   }, userId);
 };
@@ -173,7 +103,7 @@ exports.checkoutBooking = async (body, userId) => {
   if (!userId) throw new AppError('Authentication required', 401);
   if (typeof body.id === 'string') {
     const existing = await bookingsRepo.getById(body.id);
-    if (existing?.userId === userId) return existing;
+    if (existing?.userId === userId) return require('./bookingReference').ensure(policy.sameCheckout(existing, body));
   }
   await assertBookingsOpen();
 
@@ -196,16 +126,21 @@ exports.checkoutBooking = async (body, userId) => {
   });
 };
 
-exports.getUserBookings = (userId) => bookingsRepo.listByUserId(userId);
+exports.getUserBookings = async (userId) => Promise.all((await bookingsRepo.listByUserId(userId)).map(require('./bookingReference').ensure));
 
 exports.getAllBookings = () => require('../commerce/commerce.service').enrichedList(require('../../database/tables').BOOKINGS);
 
-exports.updateBookingStatus = async (id, status) => {
+exports.updateBookingStatus = async (id, status, adminId, expectedVersion, expectedQuote) => {
   const allowed = new Set(['pending', 'confirmed', 'completed', 'cancelled', 'refund_pending']);
-  if (!allowed.has(status)) throw new AppError('Invalid status', 400);
+
 
   const existing = await bookingsRepo.getById(id);
   if (!existing) throw new AppError('Booking not found', 404);
 
+  if (expectedVersion !== undefined && expectedVersion !== existing.version && existing.status !== status) throw new AppError('The booking changed. Refresh before updating it.', 409);
+  if (status === 'cancelled' && existing.status === 'cancelled') return existing;
+  if (!existing.prepaymentPlan && status === 'cancelled' && policy.customerOptions(existing).canCancel) return require('./bookingLifecycle').cancel(existing, adminId, true, { expectedQuote });
+  if (existing.prepaymentPlan) return require('./bookingLifecycle').adminStatus(existing, status, adminId, expectedQuote);
+  if (!allowed.has(status)) throw new AppError('Invalid status', 400);
   return bookingsRepo.updateStatus(id, status);
 };

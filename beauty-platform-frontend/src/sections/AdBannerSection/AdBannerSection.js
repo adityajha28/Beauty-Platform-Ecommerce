@@ -13,15 +13,26 @@ const IcoSparkle = () => (
 const DEFAULT_BANNERS = [
   {
     id: "mk_default",
-    title: "Flawless Party Makeup",
+    title: "Makeup for Your Special Occasion",
     subtitle: "At-home artists · Nagpur",
     badge: "Signature Service",
-    description: "Book our elite makeup artists for your next big event.",
+    description: "Feel ready for your special occasion with professional makeup in the comfort of your home.",
     image: "https://images.unsplash.com/photo-1515377905703-c4788e51af15?q=80&w=1400",
     ctaLabel: "Book Appointment",
     link: "/services?category=Makeup",
   },
 ];
+
+// Preserve the CMS emphasis convention without interpreting titles as HTML.
+function BannerTitle({ title }) {
+  if (typeof title !== "string") return null;
+  const parts = title.split(/<em>([^<]*)<\/em>/g);
+  if (parts.length > 1) {
+    return parts.map((part, i) => i % 2 ? <em key={i}>{part}</em> : part);
+  }
+  const lastWord = title.lastIndexOf(" ") + 1;
+  return <>{title.slice(0, lastWord)}<em>{title.slice(lastWord)}</em></>;
+}
 
 export default function AdBannerSection({ banners = [] }) {
   const navigate = useNavigate();
@@ -75,16 +86,7 @@ export default function AdBannerSection({ banners = [] }) {
 
           <div className="ad-glass-content">
             {current.badge && <span className="ad-badge">{current.badge}</span>}
-            <h2>
-              {current.title?.includes("<em>") ? (
-                <span dangerouslySetInnerHTML={{ __html: current.title }} />
-              ) : (
-                <>
-                  {current.title?.split(" ").slice(0, -1).join(" ")}{" "}
-                  <em>{current.title?.split(" ").slice(-1)}</em>
-                </>
-              )}
-            </h2>
+            <h2><BannerTitle title={current.title} /></h2>
             {current.subtitle && <p className="ad-subtitle">{current.subtitle}</p>}
             <p>{current.description}</p>
             <motion.button type="button" className="ad-btn-glow" whileTap={{ scale: 0.95 }}>

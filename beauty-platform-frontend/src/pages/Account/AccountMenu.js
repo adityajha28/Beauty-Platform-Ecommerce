@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import useOperationsStatus from '../../hooks/useOperationsStatus';
 import { motion } from "framer-motion";
 import Navbar from "../../components/Navbar/Navbar";
 import BottomNav from "../../components/BottomNav/BottomNav";
@@ -10,9 +11,10 @@ import "./Account.css";
 const MENU_SECTIONS = [
   {
     title: "Your orders",
+    servicesTitle: "Your appointments",
     items: [
-      { to: "/profile?tab=orders", label: "Your Orders", sub: "Track product deliveries", icon: "📦" },
-      { to: "/profile?tab=bookings", label: "Your Bookings", sub: "Salon & at-home services", icon: "✨" },
+      { to: "/orders", label: "Your Orders", sub: "Track product deliveries", icon: "📦" },
+      { to: "/bookings", label: "Your Bookings", sub: "Salon & at-home services", icon: "✨" },
       { to: "/profile?tab=refunds", label: "Returns & Refunds", sub: "Refund requests", icon: "↩️" },
     ],
   },
@@ -26,6 +28,7 @@ const MENU_SECTIONS = [
   },
   {
     title: "Shop",
+    servicesTitle: "Service cart",
     items: [
       { to: "/wishlist", label: "Wishlist", sub: "Saved products", icon: "❤️" },
       { to: "/cart", label: "Cart", sub: "Items ready to checkout", icon: "🛒" },
@@ -34,6 +37,7 @@ const MENU_SECTIONS = [
 ];
 
 export default function AccountMenu() {
+  const { productStoreEnabled } = useOperationsStatus();
   const { userName, defaultAddress, orders, bookings } = useUser();
   const name = userName || userStorage.getDisplayName() || "Guest";
   const initial = name.trim().charAt(0).toUpperCase() || "O";
@@ -55,11 +59,11 @@ export default function AccountMenu() {
         </motion.div>
 
         <div className="account-stats">
-          <Link to="/profile?tab=orders" className="account-stat">
+          {productStoreEnabled && <Link to="/orders" className="account-stat">
             <strong>{orders.length}</strong>
             <span>Orders</span>
-          </Link>
-          <Link to="/profile?tab=bookings" className="account-stat">
+          </Link>}
+          <Link to="/bookings" className="account-stat">
             <strong>{bookings.length}</strong>
             <span>Bookings</span>
           </Link>
@@ -71,9 +75,9 @@ export default function AccountMenu() {
 
         {MENU_SECTIONS.map((section, si) => (
           <section key={section.title} className="account-section">
-            <h2>{section.title}</h2>
+            <h2>{productStoreEnabled ? section.title : section.servicesTitle || section.title}</h2>
             <div className="account-list">
-              {section.items.map((item, i) => (
+              {section.items.filter(item => productStoreEnabled || !['/orders', '/wishlist'].includes(item.to)).map((item, i) => (
                 <motion.div
                   key={item.to}
                   initial={{ opacity: 0, x: -8 }}

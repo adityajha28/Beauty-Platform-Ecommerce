@@ -1,3 +1,4 @@
+import useOperationsStatus from '../../hooks/useOperationsStatus';
 import { useCallback } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import BrandLogo from "../BrandLogo/BrandLogo";
@@ -43,6 +44,7 @@ export default function MobileDrawer({
   setCartOpen,
 }) {
   const navigate = useNavigate();
+  const { productStoreEnabled } = useOperationsStatus();
   const location = useLocation();
 
   const isActive = useCallback(
@@ -126,7 +128,7 @@ export default function MobileDrawer({
                   onClick={() => setOpen(false)}
                 >
                   <span className="md-link-icon">{emoji}</span>
-                  <span className="md-link-label">{label}</span>
+                  <span className="md-link-label">{label}{to === '/products' && !productStoreEnabled && <small className="store-soon-badge">Coming Soon</small>}</span>
                   <span className="md-link-arrow">›</span>
                 </Link>
               </li>
@@ -172,10 +174,10 @@ export default function MobileDrawer({
                 <span className="md-qcard-label">Cart{cartCount > 0 ? ` (${cartCount})` : ""}</span>
               </button>
             )}
-            <button type="button" className="md-qcard" onClick={() => go("/wishlist")}>
+            {productStoreEnabled && <button type="button" className="md-qcard" onClick={() => go("/wishlist")}>
               <span className="md-qcard-ico">❤️</span>
               <span className="md-qcard-label">Wishlist</span>
-            </button>
+            </button>}
             <a
               className="md-qcard"
               href={WHATSAPP_URL}

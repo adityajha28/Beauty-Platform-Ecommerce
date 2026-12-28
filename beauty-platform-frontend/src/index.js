@@ -14,6 +14,7 @@ import "./styles/animations.css";
 
 import { AuthProvider } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
+import { OperationsProvider } from "./hooks/useOperationsStatus";
 import { WishlistProvider } from "./context/WishlistContext";
 import { UserProvider } from "./context/UserContext";
 
@@ -32,19 +33,15 @@ root.render(
 
           <AuthProvider>
 
-            <CartProvider>
-
-              <WishlistProvider>
-
-                <UserProvider>
-
-                  <App />
-
-                </UserProvider>
-
-              </WishlistProvider>
-
-            </CartProvider>
+            <OperationsProvider>
+              <CartProvider>
+                <WishlistProvider>
+                  <UserProvider>
+                    <App />
+                  </UserProvider>
+                </WishlistProvider>
+              </CartProvider>
+            </OperationsProvider>
 
           </AuthProvider>
 

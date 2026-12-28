@@ -23,7 +23,7 @@ async function create(booking) {
 
 async function getById(id) {
   const result = await docClient.send(
-    new GetCommand({ TableName: TABLES.BOOKINGS, Key: { id } })
+    new GetCommand({ TableName: TABLES.BOOKINGS, Key: { id }, ConsistentRead: true })
   );
   return result.Item || null;
 }
@@ -58,12 +58,14 @@ async function listAll() {
 async function updateStatus(id, status, extra = {}) {
   const existing = await getById(id);
   if (!existing) throw new (require('../../utils/appError'))('Booking not found', 404);
+  if (existing.prepaymentPlan || (existing.cancellation && status !== 'cancelled')) throw new (require('../../utils/appError'))('This booking requires its managed workflow', 409);
   const inactive = new Set(['cancelled', 'refund_pending', 'refunded']);
   const lock = { slotKey: `${existing.bookingDate}#${require('../../utils/bookingSlotUtils').normalizeSlot(existing.slot)}` };
   const booking = { ...existing, ...extra, status, updatedAt: new Date().toISOString() };
-  const writes = [{ Put: { TableName: TABLES.BOOKINGS, Item: booking, ConditionExpression: '#status = :old', ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':old': existing.status } } }];
+  const writes = [{ Put: { TableName: TABLES.BOOKINGS, Item: booking, ConditionExpression: '#status = :old AND ' + (existing.version ? '#v = :v' : 'attribute_not_exists(#v)'), ExpressionAttributeNames: { '#status': 'status', '#v': 'version' }, ExpressionAttributeValues: { ':old': existing.status, ...(existing.version ? { ':v': existing.version } : {}) } } }];
   if (!inactive.has(existing.status) && inactive.has(status)) writes.push({ Delete: { TableName: TABLES.BOOKING_LOCKS, Key: lock, ConditionExpression: 'attribute_not_exists(slotKey) OR bookingId = :id', ExpressionAttributeValues: { ':id': id } } });
   if (inactive.has(existing.status) && !inactive.has(status)) writes.push({ Put: { TableName: TABLES.BOOKING_LOCKS, Item: { ...lock, bookingId: id }, ConditionExpression: 'attribute_not_exists(slotKey)' } });
+  writes.push(...require('../whatsapp/events').bookingWrites(existing, booking));
   await docClient.send(new TransactWriteCommand({ TransactItems: writes }));
   return booking;
 }

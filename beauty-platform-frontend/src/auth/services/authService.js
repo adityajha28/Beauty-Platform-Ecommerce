@@ -32,8 +32,8 @@ const authService = {
    * @param {string} otp   — 6-digit string
    * @returns {{ accessToken, refreshToken, user, isNewUser }}
    */
-  verifyOTP: (phone, otp) =>
-    API.post('/auth/customer/verify-otp', { phone, otp }),
+  verifyOTP: (phone, otp, whatsappMarketing = false) =>
+    API.post('/auth/customer/verify-otp', { phone, otp, whatsappMarketing }),
 
   /**
    * POST /auth/customer/register

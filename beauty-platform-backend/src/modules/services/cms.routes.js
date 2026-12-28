@@ -9,8 +9,9 @@ router.get('/services', servicesController.listServices);
 router.get('/operations', servicesController.getOperations);
 
 /* Products CMS */
-router.get('/product-categories', productsController.listCategories);
-router.get('/products', productsController.listProducts);
+const { storefront } = require('../products/productStore');
+router.get('/product-categories', storefront, productsController.listCategories);
+router.get('/products', storefront, productsController.listProducts);
 
 /* Marketing content */
 router.get('/offers', contentController.listOffers);

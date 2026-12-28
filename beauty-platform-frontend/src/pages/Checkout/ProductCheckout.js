@@ -82,10 +82,9 @@ export default function ProductCheckout() {
         status: paymentMethod === "COD" ? "pending" : "confirmed",
       });
 
+      navigate(`/orders/${encodeURIComponent(order.id)}?placed=1`, { replace: true });
       clearCart("product");
-      await refreshOrders();
-      setLoading(false);
-      navigate(`/checkout/success?type=order&id=${order.id}`, { replace: true });
+      void refreshOrders().catch(() => {});
     } catch (err) {
       alert(err.response?.data?.message || err.message || "Could not complete checkout. Please try again.");
     } finally { setLoading(false); }
@@ -112,11 +111,7 @@ export default function ProductCheckout() {
           <h1>Product checkout</h1>
         </header>
 
-        <div className="checkout-steps">
-          <div className="checkout-step done" />
-          <div className="checkout-step active" />
-          <div className="checkout-step" />
-        </div>
+        
 
         <section className="checkout-section">
           <h2>Delivery address</h2>
@@ -173,8 +168,8 @@ export default function ProductCheckout() {
           </div>
         </section>
       <div className="checkout-sticky-bar">
-        <button type="button" onClick={handlePay} disabled={loading}>
-          {loading ? "Processing…" : `Pay ₹${total}`}
+        <button type="button" onClick={handlePay} aria-busy={loading} disabled={loading}>
+          {loading ? "Placing your order…" : `Place order · ₹${total}`}
         </button>
       </div>
       </main>

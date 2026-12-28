@@ -1,138 +1,42 @@
-# Meta WhatsApp OTP — setup for Oraya Beauty
+# Oraya Beauty WhatsApp setup
 
-Customer sign-up and login use **phone OTP** delivered through the **WhatsApp Cloud API**. The backend already exposes:
+Use the backend environment only. Keep tokens, the App Secret and verification token out of frontend bundles, logs and version control. See [.env.example](../.env.example) for the complete list. Restart the API after changing values.
 
-| Endpoint | Purpose |
-|----------|---------|
-| `POST /api/auth/customer/send-otp` | Send OTP (`mode`: `login` \| `signup`) |
-| `POST /api/auth/customer/verify-otp` | Verify code, get JWT |
-| `POST /api/auth/customer/register` | Complete profile (auth required) |
-| `GET /api/auth/customer/otp-config` | Whether WhatsApp is live or dev mode |
+## Test sender
 
----
+1. In Meta's WhatsApp API Setup, select the test sender and add and verify your own WhatsApp number as a recipient.
+2. Set `WHATSAPP_MODE=test`. Set both `WHATSAPP_TEST_PHONE_NUMBER_ID` and `WHATSAPP_PHONE_NUMBER_ID` to that sender's ID. Set `WHATSAPP_BUSINESS_ACCOUNT_ID` to its WhatsApp Business Account ID.
+3. Store the current token in `WHATSAPP_ACCESS_TOKEN` and set `OTP_DEV_MODE=false`. Use `WHATSAPP_LANGUAGE_CODE=en_IN` and `WHATSAPP_TEMPLATE_TYPE=authentication`. Use the template names from the example environment. Replace an expired token and restart the API.
+4. Enable the groups you want with `WHATSAPP_BOOKING_ENABLED`, `WHATSAPP_REMINDER_ENABLED`, `WHATSAPP_REFUND_ENABLED` and `WHATSAPP_MARKETING_ENABLED`. Set each to `true` to enable it. The optional `WHATSAPP_TEST_RECIPIENTS` list restricts queued notifications and campaigns to comma-separated numbers such as `+919876543210`. Leave it empty to rely on Meta's test recipient restrictions. Campaign preview counts cannot check Meta's recipient list.
+5. Check `GET /api/auth/customer/otp-config` for `whatsappEnabled: true` and `devMode: false`. This checks local configuration only. Sign up or log in with your test number to verify delivery. The standalone `npm run whatsapp:test -- +919876543210` script sends a real message with a test code that cannot sign you in.
 
-## 1. Create Meta app & WhatsApp product
+## Approved templates and parameter order
 
-1. Go to [Meta for Developers](https://developers.facebook.com/) → **My Apps** → **Create App**.
-2. Choose **Business** (or **Other** if Business is not available).
-3. Add product **WhatsApp** → **Set up**.
-4. Under **WhatsApp** → **API Setup**, note:
-   - **Phone number ID** → `WHATSAPP_PHONE_NUMBER_ID`
-   - **Temporary access token** (for testing) or create a **System User** token in Business Manager for production → `WHATSAPP_ACCESS_TOKEN`
+| Template | Values in body order after the customer name |
+| --- | --- |
+| oraya_login_otp | Code only, with no name. The same code goes in the copy button. |
+| oraya_booking_received | Booking reference, services, date, slot |
+| oraya_booking_confirmed | Booking reference, services, date, slot, total, paid, balance |
+| oraya_booking_rescheduled | Booking reference, services, previous date and slot, new date and slot |
+| oraya_booking_reminder | Booking reference, services, date, slot |
+| oraya_booking_cancelled | Booking reference, services, date, slot |
+| oraya_booking_completed | Booking reference, services, date, amount paid |
+| oraya_refund_initiated | Booking reference, services, refund amount, date |
+| oraya_refund_processed | Booking reference, services, refund amount, refund reference, date |
+| oraya_refund_issue | Booking reference, services, refund amount |
+| oraya_promotional_offer | Offer title, discount percentage, coupon code |
+| oraya_new_service | Service name, description, price |
 
-5. Add your **test phone numbers** in API Setup (required until the app is live and template is approved for production).
+For a booking test, select WhatsApp updates during service checkout and submit a booking. Complete any required advance payment. Confirm or reschedule from Admin. The reminder is scheduled only when its send time is still in the future. The default lead time is two hours in the appointment's India time zone. A new slot invalidates old reminders. Existing bookings without consent are skipped.
 
----
+Cancel an eligible test booking to check refunds. A pending gateway refund triggers the initiation message. A refund that goes directly to processed can skip initiation. Failed refunds and payments requiring manual settlement trigger the issue template. Amounts are per payment.
 
-## 2. Create the OTP message template
+For campaigns, opt in during signup or in Profile. Open Admin → Offers or Services, preview WhatsApp recipients and values, then explicitly send. Use a service coupon or an available service with a description. Repeating the same campaign with unchanged content on the same India calendar day resumes or returns the existing campaign. Customers can turn off promotions in Profile.
 
-In **WhatsApp Manager** (linked from the developer app) → **Message templates** → **Create template**.
+## Webhook and production checklist
 
-### Option A — Authentication template (recommended)
-
-- **Category:** Authentication  
-- **Name:** e.g. `oraya_otp` (must match `WHATSAPP_OTP_TEMPLATE_NAME`)  
-- **Language:** English  
-- Body includes the verification code placeholder (Meta’s authentication layout).  
-- Include **Copy code** button if offered by the template builder.
-
-Set in `.env`:
-
-```env
-WHATSAPP_OTP_TEMPLATE_NAME=oraya_otp
-WHATSAPP_TEMPLATE_TYPE=authentication
-WHATSAPP_LANGUAGE_CODE=en
-```
-
-### Option B — Utility template (simpler body)
-
-Example body:
-
-> Your Oraya Beauty verification code is **{{1}}**. Valid for 5 minutes. Do not share this code.
-
-- **Category:** Utility  
-- One variable `{{1}}` = 6-digit OTP  
-
-Set in `.env`:
-
-```env
-WHATSAPP_OTP_TEMPLATE_NAME=oraya_otp_utility
-WHATSAPP_TEMPLATE_TYPE=utility
-WHATSAPP_LANGUAGE_CODE=en
-```
-
-Submit the template and wait for **Approved** status before production sends.
-
----
-
-## 3. Configure backend `.env`
-
-Copy from `.env.example` and fill:
-
-```env
-WHATSAPP_API_URL=https://graph.facebook.com/v21.0
-WHATSAPP_PHONE_NUMBER_ID=123456789012345
-WHATSAPP_ACCESS_TOKEN=EAAxxxxx...
-WHATSAPP_OTP_TEMPLATE_NAME=oraya_otp
-WHATSAPP_TEMPLATE_TYPE=authentication
-WHATSAPP_LANGUAGE_CODE=en
-
-# Turn off console-only OTP when credentials are ready
-OTP_DEV_MODE=false
-```
-
-**Dev behaviour:** If `WHATSAPP_ACCESS_TOKEN` is empty, or `OTP_DEV_MODE=true`, OTP is **only printed in the backend terminal** (no WhatsApp charge).
-
-Restart the API after changing `.env`.
-
----
-
-## 4. Test
-
-```bash
-# Health check — auth.whatsappOtp should be "live"
-curl http://localhost:5000/api/health
-
-# OTP config
-curl http://localhost:5000/api/auth/customer/otp-config
-
-# Send OTP (use a number added as test recipient in Meta)
-curl -X POST http://localhost:5000/api/auth/customer/send-otp \
-  -H "Content-Type: application/json" \
-  -d "{\"phone\":\"+919876543210\",\"mode\":\"signup\"}"
-
-# Or direct WhatsApp test script
-npm run whatsapp:test -- +919876543210
-```
-
-Check the phone for the WhatsApp message. Then verify on the site at `/auth` or via:
-
-```bash
-curl -X POST http://localhost:5000/api/auth/customer/verify-otp \
-  -H "Content-Type: application/json" \
-  -d "{\"phone\":\"+919876543210\",\"otp\":\"123456\"}"
-```
-
----
-
-## 5. Go live (production)
-
-1. Complete **Meta Business Verification** and connect a real WhatsApp Business number.  
-2. Use a **permanent** System User token with `whatsapp_business_messaging` permission (not the 24h test token).  
-3. Ensure template is **Approved** for production (not only test numbers).  
-4. Set `NODE_ENV=production` and `OTP_DEV_MODE=false`.  
-5. Monitor Meta **WhatsApp** → **Insights** for delivery failures.
-
----
-
-## Troubleshooting
-
-| Error / symptom | Fix |
-|-----------------|-----|
-| `(#131030) Recipient phone number not in allowed list` | Add number under API Setup → test numbers, or go live. |
-| `Template name does not exist` | Template name/language must match exactly (`en` vs `en_US`). |
-| `Parameter count mismatch` | Use `utility` for body-only templates; `authentication` if template has copy-code button. |
-| OTP in terminal only | Set `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `OTP_DEV_MODE=false`. |
-| 502 with Meta message in dev | Read response in API logs; fix template or token. |
-
-Phone numbers must be **E.164** (e.g. `+919876543210`). The app normalizes Indian 10-digit input to `+91…`.
+1. Set `WHATSAPP_APP_SECRET` from your Meta app's basic settings and set a random private `WHATSAPP_WEBHOOK_VERIFY_TOKEN`. Restart the API. The App Secret is used to validate signed POST bodies.
+2. Route a public HTTPS callback to `/api/webhooks/whatsapp` on the API. In the Meta app's WhatsApp webhook settings, enter that URL and the same verification token. Subscribe to `messages` and `user_preferences` for the sender's account. See [Meta's webhook setup guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint).
+3. Verify a consenting test recipient gets a campaign. Check the admin status after delivery, then reply STOP and verify Profile and the next preview exclude that recipient from marketing. Without a working webhook, Meta acceptance does not establish delivery and inbound opt-outs cannot be processed.
+4. Before production, confirm the templates and language on the production account. Configure the production account ID, sender ID, system user token with messaging access and production webhook secrets. Keep the test sender ID separate. Set `WHATSAPP_MODE=production`, `OTP_DEV_MODE=false` and the deployment's production settings. Test delivery before enabling campaigns.
+5. Keep the API worker running. It polls the existing DynamoDB ContentItems table. Test and production queues are separate. Check provider errors in the API logs. Verify ambiguous sends with Meta before manually retrying them.

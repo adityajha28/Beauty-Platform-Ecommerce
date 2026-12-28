@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import { getHeroOffers } from '../../services/cmsService';
 import HeroOfferCarousel from './HeroOfferCarousel';
+import useOperationsStatus from '../../hooks/useOperationsStatus';
+jest.mock('../../hooks/useOperationsStatus', () => jest.fn());
 
 jest.mock('../../services/cmsService', () => ({ getHeroOffers: jest.fn() }));
 jest.mock('framer-motion', () => ({ useReducedMotion: jest.fn() }));
@@ -14,11 +16,19 @@ const mount = async () => { await act(async () => render(<MemoryRouter><HeroOffe
 const tick = async (ms) => { await act(async () => jest.advanceTimersByTime(ms)); };
 
 beforeEach(() => {
+  useOperationsStatus.mockReturnValue({ productStoreEnabled: true });
   jest.useFakeTimers();
   getHeroOffers.mockReset().mockResolvedValue(items);
   useReducedMotion.mockReturnValue(false);
 });
 afterEach(() => jest.useRealTimers());
+
+test('only service promotions remain when the store is hidden', async () => {
+  useOperationsStatus.mockReturnValue({ productStoreEnabled: false });
+  await mount();
+  expect(screen.getByRole('link')).toHaveAttribute('href', '/services');
+  expect(screen.queryByRole('button', { name: 'Next offer' })).toBeNull();
+});
 
 test('rotates both offer types, exposes current links/codes, and supports pause and manual navigation', async () => {
   await mount();

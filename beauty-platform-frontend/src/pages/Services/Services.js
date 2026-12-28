@@ -1,3 +1,5 @@
+import { cartSavings } from '../../utils/cartSavings';
+import CatalogLoader from '../../components/loaders/CatalogLoader';
 // src/pages/Services/Services.js
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -5,6 +7,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import toast from "react-hot-toast";
 import NotifyButton from '../../components/availability/NotifyButton';
 import { isUnavailable } from '../../utils/availability';
+import { isPackagesCategory, PACKAGES_SLUG } from '../../utils/packageCategory';
 import ServiceDetails from '../../components/catalog/ServiceDetails';
 import CatalogIntro from '../../components/catalog/CatalogIntro';
 import CatalogImage from '../../components/catalog/CatalogImage';
@@ -14,7 +17,6 @@ import Navbar from "../../components/Navbar/Navbar";
 import BottomNav from "../../components/BottomNav/BottomNav";
 import CartPanel from "../../components/Cart/CartPanel";
 import FloatingCartFab from "../../components/FloatingCartFab/FloatingCartFab";
-import BrandLogo from "../../components/BrandLogo/BrandLogo";
 import OperationsNotice from "../../components/OperationsNotice/OperationsNotice";
 import useOperationsStatus from "../../hooks/useOperationsStatus";
 import { useCart } from "../../context/CartContext";
@@ -47,16 +49,11 @@ const IcoSearch = () => (
     <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
   </svg>
 );
-const IcoPin = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-    <path d="M12 21s7-4.35 7-11a7 7 0 10-14 0c0 6.65 7 11 7 11z" /><circle cx="12" cy="10" r="2.5" />
-  </svg>
-);
 
-const PACKAGES_SLUG = "special-packages";
 
-function isPackagesCategory(cat) {
-  return cat?.slug === PACKAGES_SLUG || cat?.name === "Special Packages";
+function retainEligible(ids, options, size) {
+  const available = new Set(options.filter(s => !isUnavailable(s)).map(s => s.id));
+  return ids.filter(id => available.has(id)).slice(0, size);
 }
 
 export default function Services() {
@@ -91,7 +88,7 @@ export default function Services() {
   const [services, setServices] = useState([]);
   const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
   const [loading, setLoading] = useState(true);
-  const [pkgServiceOptions, setPkgServiceOptions] = useState([]);
+  const pkgServiceOptions = packageConfig?.servicesBySize[packageSize] || [];
   const [selectedPkgServices, setSelectedPkgServices] = useState([]);
   const [selectedService, setSelectedService] = useState(null);
   const [sort, setSort] = useState('recommended');
@@ -106,9 +103,11 @@ export default function Services() {
       const cats = await catalogService.fetchCategories();
       setCategories(cats);
       const urlCat = searchParams.get("category");
-      const match =
+      const packageLink = urlCat === PACKAGES_SLUG || urlCat === 'Special Packages';
+      const match = packageLink ? cats.find(isPackagesCategory) :
         cats.find((c) => c.name === urlCat || c.slug === urlCat) || cats[0];
       if (match) setActiveCategory(match);
+      else setLoading(false);
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -131,15 +130,18 @@ export default function Services() {
           const results = await catalogService.searchServices(q);
           if (!cancelled) setServices(results);
         } else if (isPackagesCategory(activeCategory)) {
-          const [all, config] = await Promise.all([
-            catalogService.fetchAllServices(),
-            catalogService.fetchCustomPackage(),
-          ]);
+          const config = await catalogService.fetchCustomPackage();
           if (!cancelled) {
             setServices([]);
-            const options = all.filter((service) => service.id && service.name && !service.isPackage);
-            setPkgServiceOptions(options);
-            setSelectedPkgServices((current) => current.filter((id) => options.some((service) => service.id === id)));
+            const size = config.sizes.includes(packageSize) ? packageSize : config.sizes[0];
+            if (!size) {
+              setPackageConfig(null);
+              setSelectedPkgServices([]);
+              setPackageError("Packages are currently unavailable.");
+              return;
+            }
+            setPackageSize(size);
+            setSelectedPkgServices(current => retainEligible(current, config.servicesBySize[size], size));
             setPackageConfig(config);
             setPackageError("");
           }
@@ -150,7 +152,7 @@ export default function Services() {
       } catch {
         if (!cancelled && isPackagesCategory(activeCategory)) {
           setPackageConfig(null);
-          setPackageError("Could not load packages. Reselect Special Packages to try again.");
+          setPackageError("We could not load the packages just now. Please select Special Packages again to retry.");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -179,7 +181,7 @@ export default function Services() {
       setActiveCategory({ ...cat });
       handleSearchChange("");
       const next = new URLSearchParams(searchParams);
-      next.set("category", cat.name);
+      next.set("category", isPackagesCategory(cat) ? PACKAGES_SLUG : cat.name);
       next.delete("search");
       setSearchParams(next, { replace: true });
     },
@@ -200,6 +202,7 @@ export default function Services() {
     return list;
   }, [services, sort, availableOnly]);
   const selectedPackageItems = pkgServiceOptions.filter((item) => selectedPkgServices.includes(item.id));
+  const individualTotal = selectedPackageItems.reduce((sum, item) => sum + Number(item.price), 0);
   const packageIds = selectedPackageItems.map((item) => item.id).sort();
   const packageId = "special-pkg:" + packageIds.map(encodeURIComponent).join(",");
   const packageQuantity = cartMap[packageId]?.quantity || 0;
@@ -221,9 +224,9 @@ export default function Services() {
     if (!canAddPackage) return;
     const ok = addToCart({
       id: packageId,
-      name: `Custom Package (${maxPkg} services)`,
-      price: packageConfig.price,
-      originalPrice: packageConfig.originalPrice,
+      name: `Premium ${maxPkg} (${maxPkg} services)`,
+      price: packageConfig.prices[maxPkg],
+      originalPrice: Math.max(individualTotal, packageConfig.prices[maxPkg]),
       image: activeCategory?.image || selectedPackageItems[0]?.image,
       itemType: "service",
       category: "Packages",
@@ -237,7 +240,7 @@ export default function Services() {
 
   const changePackageSize = (size) => {
     setPackageSize(size);
-    setSelectedPkgServices((current) => current.slice(0, size));
+    setSelectedPkgServices(current => retainEligible(current, packageConfig.servicesBySize[size], size));
   };
 
   const handleAddService = (service) => {
@@ -250,10 +253,7 @@ export default function Services() {
     return ok !== false;
   };
 
-  const totalSaved = cartItems.reduce(
-    (s, i) => s + ((i.originalPrice || i.original || 0) - i.price) * i.quantity,
-    0
-  );
+
 
   const previewImage = cartItems[0]?.image;
 
@@ -264,15 +264,7 @@ export default function Services() {
       <div className="svc-shell">
         <OperationsNotice scope="services" />
 
-        <header className="svc-top">
-          <BrandLogo to="/" className="svc-brand" size="sm" />
-          <div className="svc-top-meta">
-            <span className="svc-top-label">Salon at home</span>
-            <span className="svc-top-loc"><IcoPin /> Nagpur, MH</span>
-          </div>
-        </header>
-
-        <CatalogIntro eyebrow="CARE THAT COMES TO YOU" title="A little time for yourself" description="Explore your treatment. Know what is included. Make time for your glow." action={<ReviewButton type="service">Review a service</ReviewButton>}><label className="catalog-sort-label">Sort by <select className="catalog-sort" value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="duration">Shortest duration</option></select></label><label className="catalog-availability-toggle"><input type="checkbox" checked={availableOnly} onChange={(event) => setAvailableOnly(event.target.checked)} /><span>Available only</span></label></CatalogIntro>
+        <CatalogIntro title="At-home salon services" description="Choose a treatment for your next appointment in Nagpur." action={<ReviewButton type="service">Review a service</ReviewButton>}><label className="catalog-sort-label">Sort by <select className="catalog-sort" value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="duration">Shortest duration</option></select></label><label className="catalog-availability-toggle"><input type="checkbox" checked={availableOnly} onChange={(event) => setAvailableOnly(event.target.checked)} /><span>Available only</span></label></CatalogIntro>
         <div className="svc-search">
           <IcoSearch />
           <input
@@ -310,7 +302,7 @@ export default function Services() {
             <>
               <h2 className="svc-section-title">Search results</h2>
               {loading ? (
-                <div className="svc-loader"><span className="svc-spinner" /></div>
+                <CatalogLoader label="Loading services…" />
               ) : (
                 <ServiceList
                   services={displayServices}
@@ -324,9 +316,12 @@ export default function Services() {
                 />
               )}
             </>
+          ) : !loading && !activeCategory && [PACKAGES_SLUG, 'Special Packages'].includes(searchParams.get('category')) ? (
+            <p role="status" className="svc-empty">Special packages are currently unavailable. Choose another service category.</p>
           ) : isPackages ? (
             <PackagesPanel
               config={packageConfig}
+              individualTotal={individualTotal}
               error={packageError}
               loading={loading}
               setPackageSize={changePackageSize}
@@ -345,7 +340,7 @@ export default function Services() {
             <>
               <h2 className="svc-section-title">{activeCategory?.name || "Services"}</h2>
               {loading ? (
-                <div className="svc-loader"><span className="svc-spinner" /></div>
+                <CatalogLoader label="Loading services…" />
               ) : (
                 <ServiceList
                   services={displayServices}
@@ -364,24 +359,14 @@ export default function Services() {
         </main>
       </div>
 
-      <AnimatePresence>
-        {serviceCount > 0 && totalSaved > 0 && (
-          <motion.div
-            className="svc-saved-toast"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-          >
-            You save ₹{totalSaved} on this order
-          </motion.div>
-        )}
-      </AnimatePresence>
+
 
       <FloatingCartFab
         className="floating-cart-fab--services"
         itemCount={serviceCount}
         previewImage={previewImage}
         subtotal={serviceSubtotal}
+        savings={cartSavings(serviceItems)}
         onClick={() => {
           setCartType("service");
           setCartOpen(true);
@@ -418,7 +403,7 @@ function ServiceList({ services, cartMap, bookingsPaused, ops, onAdd, onDecrease
               </div>
               <div className="svc-price-line">
                 <span className="svc-price">₹{svc.price}</span>
-                {svc.originalPrice && <span className="svc-mrp">₹{svc.originalPrice}</span>}
+                {svc.originalPrice > svc.price && <span className="svc-mrp">₹{svc.originalPrice}</span>}
               </div>
               <p>{svc.description}</p>
               <div className="catalog-item-actions"><button type="button" className="catalog-secondary catalog-details-link" onClick={() => onDetails(svc)} aria-label={`View ${svc.name} details`}>View details <span aria-hidden="true"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M5 15 15 5M5 5h10v10" /></svg></span></button><ReviewButton type="service" item={svc}>Review</ReviewButton></div>
@@ -455,6 +440,7 @@ function ServiceList({ services, cartMap, bookingsPaused, ops, onAdd, onDecrease
 }
 
 function PackagesPanel({
+  individualTotal,
   config,
   error,
   loading,
@@ -471,7 +457,9 @@ function PackagesPanel({
   bookingsPaused,
 }) {
   if (loading) return <p className="svc-empty" role="status">Loading packages…</p>;
-  if (error || !config) return <p className="svc-empty" role="alert">{error || "Packages are currently unavailable."}</p>;
+  if (error || !config?.prices) return <p className="svc-empty" role="alert">{error || "Packages are currently unavailable."}</p>;
+  const price = config.prices[maxPkg];
+  const available = pkgServiceOptions.filter(s => s.isAvailable !== false).length;
   return (
     <div className="svc-packages">
       <div className="svc-tabs">
@@ -483,7 +471,7 @@ function PackagesPanel({
             aria-pressed={size === maxPkg}
             onClick={() => setPackageSize(size)}
           >
-            {size === 4 ? "Any 4" : "Premium 5"}
+            Premium {size} · ₹{config.prices[size]}
           </button>
         ))}
       </div>
@@ -504,9 +492,11 @@ function PackagesPanel({
         </div>
 
         <div className="svc-price-line">
-          <span className="svc-price">₹{config.price}</span>
-          <span className="svc-mrp">₹{config.originalPrice}</span>
-          <span className="svc-off"><IcoVerified /> {Math.round((1 - config.price / config.originalPrice) * 100)}% OFF</span>
+          <span className="svc-price">₹{price}</span>
+          {selectedPkgServices.length === maxPkg && individualTotal > price && <>
+            <span className="svc-mrp">₹{individualTotal}</span>
+            <span className="svc-off"><IcoVerified /> Save ₹{Number((individualTotal - price).toFixed(2))}</span>
+          </>}
         </div>
 
         <div className="svc-checklist">
@@ -529,7 +519,7 @@ function PackagesPanel({
               </label>
             );
           })}
-          {pkgServiceOptions.length < maxPkg && (
+          {available < maxPkg && (
             <p className="svc-empty">There are currently fewer than {maxPkg} services available for this package.</p>
           )}
         </div>

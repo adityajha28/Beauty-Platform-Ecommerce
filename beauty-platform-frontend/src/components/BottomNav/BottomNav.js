@@ -1,3 +1,4 @@
+import useOperationsStatus from '../../hooks/useOperationsStatus';
 // src/components/BottomNav/BottomNav.js
 import { useLocation, NavLink } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -60,6 +61,7 @@ function isTabActive(tab, pathname) {
 }
 
 export default function BottomNav() {
+  const { productStoreEnabled } = useOperationsStatus();
   const location = useLocation();
   // Fetch cart count from context for backend readiness
   const { cartCount } = useCart(); 
@@ -108,7 +110,8 @@ export default function BottomNav() {
                   )}
                 </div>
 
-                <span className="mbn-label">{tab.label}</span>
+                <span className="mbn-label">{tab.id === 'shop' && !productStoreEnabled ? 'Products' : tab.label}</span>
+                {tab.id === 'shop' && !productStoreEnabled && <small className="mbn-soon">Coming Soon</small>}
               </motion.div>
             </NavLink>
           );

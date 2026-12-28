@@ -1,51 +1,14 @@
 import API from "./api";
 import { userStorage } from "../utils/userStorage";
 
-const REFUNDS_KEY = "oraya_refunds";
-
-function getLocalRefunds() {
-  try {
-    return JSON.parse(localStorage.getItem(REFUNDS_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalRefunds(list) {
-  localStorage.setItem(REFUNDS_KEY, JSON.stringify(list));
-}
-
-/**
- * POST /refunds/request
- * @param {{ orderId?, bookingId?, reason, amount, type: 'order'|'booking' }}
- */
 export async function requestRefund(payload) {
-  const entry = {
-    id: `ref_${Date.now()}`,
-    ...payload,
-    status: "pending",
-    createdAt: new Date().toISOString(),
-  };
-
-  try {
-    const { data } = await API.post("/refunds/request", payload);
-    const saved = data?.refund ?? entry;
-    const list = getLocalRefunds();
-    saveLocalRefunds([saved, ...list]);
-    return saved;
-  } catch (error) {
-    throw error;
-  }
+  const { data } = await API.post('/refunds/request', payload);
+  return data.refund;
 }
 
-/** GET /refunds/user */
 export async function getUserRefunds() {
-  try {
-    const { data } = await API.get("/refunds/user");
-    return data?.refunds ?? getLocalRefunds();
-  } catch {
-    return getLocalRefunds();
-  }
+  const { data } = await API.get('/refunds/user');
+  return data.refunds || [];
 }
 
 /** Sync order/booking status locally after refund request */

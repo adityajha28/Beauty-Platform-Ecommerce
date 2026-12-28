@@ -8,13 +8,13 @@ import { BRAND_TAGLINE } from '../../constants/brand';
 const DECO_CONTENT = {
   user: {
     badgeClass:   'user',
-    badgeText:    'Customer Portal',
+    badgeText:    'Your Oraya Account',
     headline:     <>Beauty that comes<br /><span>to you.</span></>,
-    sub:          'Book professional beauty services from the comfort of your home. Trusted experts, seamless booking, delivered to your door.',
+    sub:          'Make a little time for yourself. Explore professional beauty services and arrange your next appointment from the comfort of home.',
     features: [
-      { ico: '📍', text: 'Door-to-door service across Nagpur' },
-      { ico: '💬', text: 'Login instantly with WhatsApp OTP' },
-      { ico: '⭐', text: 'Verified & trusted beauty experts' },
+      { ico: '📍', text: 'At-home beauty care in Nagpur' },
+      { ico: '💬', text: 'Sign in with a code sent to WhatsApp' },
+      { ico: '⭐', text: 'Professional care for your beauty routine' },
     ],
   },
   admin: {

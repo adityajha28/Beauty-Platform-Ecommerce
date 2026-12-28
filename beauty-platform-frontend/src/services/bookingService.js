@@ -1,6 +1,14 @@
 import API from "./api";
 import { userStorage } from "../utils/userStorage";
 
+export async function getBookingCharge() {
+  const { data } = await API.get('/cms/booking-charge');
+  if (!Number.isSafeInteger(data?.amountPaise) || data.amountPaise < 0) {
+    throw new Error('Could not verify the booking charge.');
+  }
+  return data.amountPaise;
+}
+
 export const createBooking = async (bookingData) => {
   const { data } = await API.post("/bookings", bookingData);
   return data;

@@ -1,5 +1,6 @@
+import useOperationsStatus from '../../hooks/useOperationsStatus';
 import { useState, useEffect } from "react";
-import { useSearchParams, Link } from "react-router-dom";
+import { useSearchParams, Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
 import Navbar from "../../components/Navbar/Navbar";
@@ -12,6 +13,42 @@ import { requestRefund, markOrderRefundPending, markBookingRefundPending } from 
 import { fetchActiveCoupons } from "../../services/couponService";
 import "../../components/user/user-components.css";
 import "./Profile.css";
+import API from "../../services/api";
+
+function WhatsAppPreference() {
+  const [enabled, setEnabled] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    API.get('/users/me/whatsapp').then(({ data }) => {
+      if (active) setEnabled(data.enabled);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, []);
+
+  async function change(enabled) {
+    setSaving(true);
+    try {
+      const { data } = await API.put('/users/me/whatsapp', { enabled });
+      setEnabled(data.enabled);
+      toast.success(data.enabled ? 'Subscribed to WhatsApp offers' : 'Unsubscribed from WhatsApp offers');
+    } catch {
+      toast.error('Could not update WhatsApp preferences. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+  return <div className="profile-card">
+    <h3 className="profile-card-title">WhatsApp offers</h3>
+    {failed ? <p role="alert">Could not load your preference. Refresh to try again.</p> :
+      <label style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+        <input type="checkbox" checked={enabled === true} disabled={saving || enabled === null}
+          onChange={e => change(e.target.checked)} />
+        Send me Oraya Beauty offers and new service announcements on WhatsApp.
+      </label>}
+  </div>;
+}
 
 const initials = (n = "") =>
   n.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "O";
@@ -32,7 +69,7 @@ function OrderBookingCard({ item, type, onRefund }) {
   return (
     <div className="uc-order-card">
       <div className="uc-order-head">
-        <span className="uc-order-id">#{item.id?.slice(-8) || "—"}</span>
+        <span className="uc-order-id">#{type === "booking" ? item.bookingReference || item.id : item.id?.slice(-8) || "—"}</span>
         <span className={`uc-status ${item.status || "confirmed"}`}>{status}</span>
       </div>
       <p className="uc-order-items">
@@ -53,6 +90,8 @@ function OrderBookingCard({ item, type, onRefund }) {
 }
 
 export default function Profile() {
+  const { productStoreEnabled } = useOperationsStatus();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") || "overview";
   const {
@@ -93,17 +132,26 @@ export default function Profile() {
     refresh();
     window.addEventListener('focus', refresh);
     return () => { active = false; window.removeEventListener('focus', refresh); };
-  }, [coupons, tab]);
+  }, [coupons, tab, productStoreEnabled]);
 
-  const setTab = (id) => setParams({ tab: id });
+  useEffect(() => {
+    if (tab !== 'refunds') return;
+    const refresh = () => refreshRefunds().catch(() => toast.error('We could not refresh your refund history. Please try again.'));
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [tab, refreshRefunds]);
+
+  useEffect(() => { if (tab === 'orders' || tab === 'bookings') navigate(`/${tab}`, { replace: true }); }, [tab, navigate]);
+  const setTab = (id) => id === 'orders' || id === 'bookings' ? navigate(`/${id}`) : setParams({ tab: id });
 
   const handleSaveProfile = async () => {
     setSaving(true);
     try {
       await updateProfile({ name, email });
-      toast.success("Profile updated");
+      toast.success("Your profile has been updated");
     } catch {
-      toast.error("Could not save. Try again.");
+      toast.error("We could not save your details. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -144,7 +192,7 @@ export default function Profile() {
 
         <div className="profile-tabs-wrap">
           <nav className="profile-tabs-nav" role="tablist" aria-label="Profile sections">
-            {TABS.map((t) => (
+            {TABS.filter(t => productStoreEnabled || t.id !== 'orders').map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -220,6 +268,7 @@ export default function Profile() {
                 </button>
               </div>
 
+              <WhatsAppPreference />
               <div className="profile-save-dock">
                 <button
                   type="button"
@@ -262,7 +311,7 @@ export default function Profile() {
           {tab === "bookings" && (
             <div className="profile-list">
               {bookings.length === 0 ? (
-                <p className="profile-empty">No bookings yet. <Link to="/services">Book a service</Link></p>
+                <p className="profile-empty">Your appointments will appear here once you book. <Link to="/services">Book a service</Link></p>
               ) : (
                 bookings.map((b) => (
                   <OrderBookingCard
@@ -279,7 +328,7 @@ export default function Profile() {
           {tab === "orders" && (
             <div className="profile-list">
               {orders.length === 0 ? (
-                <p className="profile-empty">No orders yet. <Link to="/products">Shop now</Link></p>
+                <p className="profile-empty">Your beauty essentials are waiting to be discovered. <Link to="/products">Shop now</Link></p>
               ) : (
                 orders.map((o) => (
                   <OrderBookingCard
@@ -296,7 +345,7 @@ export default function Profile() {
           {tab === "coupons" && (
             <div className="profile-list">
               {offerList.length === 0 && <p className="profile-empty">Offers are currently unavailable. Please try again later.</p>}
-              {offerList.map((o) => (
+              {offerList.filter(o => productStoreEnabled || o.type !== 'product').map((o) => (
                   <div key={o.id || o.type} className="profile-offer-card">
                   <strong>{o.label}</strong>
                     <p>{o.discountPercent ? `${o.discountPercent}% off · ` : ''}{o.kind === 'promotion' ? `Promotional offer for ${o.type === 'service' ? 'services' : 'products'}` : `Used ${o.used}/${o.maxUses}`}</p>

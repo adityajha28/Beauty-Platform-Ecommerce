@@ -25,11 +25,15 @@ const otpDevMode = otpDevModeOff
     : !hasWhatsAppCreds;
 
 if (process.env.NODE_ENV === 'production') {
-  if (required.some((key) => process.env[key].length < 32) || process.env.JWT_SECRET === process.env.JWT_REFRESH_SECRET) {
+  if (required.some((key) => process.env[key].trim().length < 32) || process.env.JWT_SECRET.trim() === process.env.JWT_REFRESH_SECRET.trim()) {
     throw new Error('Use different JWT secrets of at least 32 characters');
   }
   if (otpDevMode || !hasWhatsAppCreds) throw new Error('Configure live WhatsApp OTP and disable OTP_DEV_MODE in production');
-  if (!process.env.CORS_ORIGINS) throw new Error('CORS_ORIGINS is required in production');
+  const origins = (process.env.CORS_ORIGINS || '').split(',').map(value => value.trim());
+  if (!origins.every(value => URL.canParse(value) && new URL(value).protocol === 'https:' &&
+      new URL(value).origin === value && !value.includes('*'))) {
+    throw new Error('CORS_ORIGINS must contain exact HTTPS origins without paths or trailing slashes');
+  }
 }
 
 module.exports = {
@@ -50,12 +54,13 @@ module.exports = {
   otpPepper: process.env.OTP_PEPPER || process.env.JWT_SECRET || 'dev-otp-pepper-change-me',
   otpDevMode,
 
-  whatsappApiUrl: process.env.WHATSAPP_API_URL || 'https://graph.facebook.com/v21.0',
+  whatsappApiUrl: process.env.WHATSAPP_API_URL || 'https://graph.facebook.com/v25.0',
   whatsappPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || '',
   whatsappAccessToken: process.env.WHATSAPP_ACCESS_TOKEN?.trim() || '',
-  whatsappOtpTemplateName: process.env.WHATSAPP_OTP_TEMPLATE_NAME || 'oraya_otp',
+  whatsappOtpTemplateName: process.env.WHATSAPP_OTP_TEMPLATE_NAME || 'oraya_login_otp',
   whatsappTemplateType: process.env.WHATSAPP_TEMPLATE_TYPE || 'authentication',
-  whatsappLanguageCode: process.env.WHATSAPP_LANGUAGE_CODE || 'en',
+  whatsappLanguageCode: process.env.WHATSAPP_LANGUAGE_CODE || 'en_IN',
+  whatsapp: require('./whatsapp'),
 
   adminSeedEmail: process.env.ADMIN_SEED_EMAIL || 'admin@orayabeauty.in',
   adminSeedPassword: process.env.ADMIN_SEED_PASSWORD || '',

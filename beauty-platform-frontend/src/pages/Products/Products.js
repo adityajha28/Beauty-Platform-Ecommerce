@@ -1,3 +1,5 @@
+import { cartSavings } from '../../utils/cartSavings';
+import CatalogLoader from '../../components/loaders/CatalogLoader';
 // src/pages/Products/Products.js
 import { useEffect, useState, useMemo } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -197,7 +199,7 @@ export default function Products() {
         <main className="qc-main" id="qc-main-scroll">
           
           <OperationsNotice scope="products" />
-          <CatalogIntro eyebrow="THE BEAUTY EDIT" title="Find your next favourite" description="Discover the details. Read real experiences. Build a routine you love." action={<ReviewButton type="product">Review a product</ReviewButton>}><label className="catalog-availability-toggle"><input type="checkbox" checked={availableOnly} onChange={(event) => { setAvailableOnly(event.target.checked); setPage(1); }} /><span>In stock only</span></label><span className="catalog-result-count" role="status">{loading ? 'Finding your favourites…' : `${filteredProducts.length} products to explore`}</span></CatalogIntro>
+          <CatalogIntro title="The beauty shop" description="Explore makeup, skincare and essentials for your daily routine." action={<ReviewButton type="product">Review a product</ReviewButton>}><label className="catalog-availability-toggle"><input type="checkbox" checked={availableOnly} onChange={(event) => { setAvailableOnly(event.target.checked); setPage(1); }} /><span>In stock only</span></label><span className="catalog-result-count" role="status">{loading ? 'Finding your favourites…' : `${filteredProducts.length} products to explore`}</span></CatalogIntro>
 
           <div className="qc-sticky-header">
             <div className="qc-brand-row">
@@ -235,7 +237,7 @@ export default function Products() {
           {/* Product Grid Area */}
           <div className="qc-grid-wrapper">
             {loading ? (
-              <div className="qc-loader"><div className="spinner-ring"/></div>
+              <CatalogLoader label="Loading products…" />
             ) : (
               <div className="qc-results">
                 {/* ✅ STRICT 2-COLUMN GRID */}
@@ -268,6 +270,7 @@ export default function Products() {
                         
                         <div className="qc-body">
                           <h3 className="qc-title">{product.name}</h3>
+                          {product.description && <p className="qc-card-description">{product.description}</p>}
                           
                           <RatingSummary type="product" id={product.id} />
 
@@ -301,7 +304,7 @@ export default function Products() {
 
                 {!visibleProducts.length && (
                   <div className="qc-empty">
-                    <p>No products match your search.</p>
+                    <p>We could not find a match. Please try another product name or category.</p>
                     <button onClick={() => { setSearchQuery(""); setSortBy("popular"); setPriceRange("all"); setAvailableOnly(false); }}>Clear Filters</button>
                   </div>
                 )}
@@ -318,6 +321,7 @@ export default function Products() {
         itemCount={productCount}
         previewImage={productItems[0]?.image}
         subtotal={productSubtotal}
+        savings={cartSavings(productItems)}
         onClick={() => {
           setCartType("product");
           setCartOpen(true);

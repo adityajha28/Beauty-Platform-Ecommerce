@@ -48,6 +48,7 @@ export default function UserPhoneView() {
     setUserTab,
     setView,
     setPhone: savePhone,
+    whatsappMarketing, setWhatsappMarketing,
     setUserName: saveName,
     showToast,
   } = useAuth();
@@ -222,7 +223,7 @@ export default function UserPhoneView() {
               Welcome <em>back</em>
             </div>
             <div className="card-sub">
-              Log in with your registered WhatsApp number
+              Sign in with your WhatsApp number to manage your appointments and orders.
             </div>
           </div>
 
@@ -252,7 +253,7 @@ export default function UserPhoneView() {
             onClick={() => sendOTP("login")}
             style={{ marginTop: "1.25rem" }}
           >
-            💬 Send OTP on WhatsApp
+            💬 Send verification code
           </SubmitButton>
 
           <p className="auth-switch-prompt">
@@ -268,10 +269,10 @@ export default function UserPhoneView() {
         <div key="signup-tab" onKeyDown={handleKeyDown}>
           <div className="card-hd">
             <div className="card-title">
-              Create <em>account</em>
+              Create your <em>account</em>
             </div>
             <div className="card-sub">
-              Sign up — then add your profile & Nagpur address
+              Join Oraya Beauty to book at-home care and save your details for future visits.
             </div>
           </div>
 
@@ -314,6 +315,9 @@ export default function UserPhoneView() {
             >
               I agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>
             </Checkbox>
+            <Checkbox id="signup-whatsapp" checked={whatsappMarketing} onChange={e => setWhatsappMarketing(e.target.checked)}>
+              Send me Oraya Beauty offers and new service announcements on WhatsApp. I can unsubscribe anytime.
+            </Checkbox>
           </div>
 
           {signupErr && <ErrorMessage message={signupErr} />}
@@ -332,7 +336,7 @@ export default function UserPhoneView() {
             onClick={() => sendOTP("signup")}
             style={{ marginTop: "1rem" }}
           >
-            💬 Send OTP on WhatsApp
+            💬 Send verification code
           </SubmitButton>
 
           <p className="auth-switch-prompt">

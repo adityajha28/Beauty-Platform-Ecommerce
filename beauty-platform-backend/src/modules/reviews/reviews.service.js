@@ -4,6 +4,7 @@ const client = require('../../config/dynamoDoc');
 const store = require('../../database/store');
 const TABLES = require('../../database/tables');
 const repo = require('../content/content.repository');
+const { getCustomerById } = require('../users/users.service');
 const AppError = require('../../utils/appError');
 
 async function approved(type, targetId) {
@@ -22,13 +23,14 @@ async function submit(body, userId) {
     throw new AppError('Choose an item, a rating from 1 to 5, and feedback up to 2000 characters', 400);
   }
   const [user, item] = await Promise.all([
-    store.get(TABLES.USERS, { userId }),
+    getCustomerById(userId),
     store.get(targetType === 'service' ? TABLES.SERVICES : TABLES.PRODUCTS, { id: targetId }),
   ]);
-  if (!user || (user.role && user.role !== 'customer')) throw new AppError('Customer account required', 403);
+  if (!user) throw new AppError('Customer account required', 403);
   if (!item || item.isActive === false) throw new AppError('This item is no longer listed', 404);
   const now = new Date().toISOString();
   const review = { collection: 'reviews', id: `rev_${randomUUID()}`, userId,
+    customerReference: user.customerReference,
     name: user.name?.trim() || 'Customer', email: user.email || '', phone: user.phone || '',
     targetType, targetId, targetName: item.name, rating, text: text.trim(), status: 'pending', isActive: false, createdAt: now, updatedAt: now };
   await client.send(new TransactWriteCommand({ TransactItems: [

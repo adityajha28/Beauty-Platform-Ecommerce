@@ -73,6 +73,21 @@
   font-weight: 700;
 }
 
+.checkout-charge-note {
+  color: #714858;
+  font-size: .82rem;
+  line-height: 1.5;
+  margin: 0 0 .75rem;
+}
+
+.checkout-charge-retry {
+  background: none;
+  border: 0;
+  padding: .25rem;
+  color: var(--r-d);
+  text-decoration: underline;
+}
+
 .checkout-line.total {
   font-size: 1.05rem;
   font-weight: 800;
@@ -189,3 +204,20 @@
     padding-bottom: 120px;
   }
 }
+
+
+.checkout-app { background: #faf6f8; max-width: 780px; padding-top: calc(var(--nav-h,72px) + 18px); overflow: visible; }
+.checkout-app-head { background: #4e283b; border-radius: 22px; padding: clamp(20px,4vw,32px); }
+.checkout-app-head h1 { color: white; font-size: clamp(2rem,4vw,2.75rem); }
+.checkout-app-head .checkout-back, .checkout-app-head p { color: #f3dfe8 !important; }
+.checkout-section { padding: clamp(16px,3vw,24px); border: 1px solid #eadce3; border-radius: 18px; box-shadow: 0 3px 14px #53283b06; }
+.checkout-section h2 { color: #4a2b3b; text-transform: none; letter-spacing: normal; font: 600 1.2rem var(--sans); }
+.checkout-item-row { align-items: baseline; justify-content: space-between; }
+.checkout-pay-options { display: flex; gap: 8px; flex-flow: row wrap; }
+.checkout-pay-opt { justify-content: center; flex: 1 1 auto; min-height: 44px; border-radius: 12px; }
+.checkout-sticky-bar { max-width: 100%; border: 1px solid #e4d4dc; border-radius: 18px; box-shadow: 0 4px 18px #40223718; }
+.checkout-sticky-bar button { background: #622c46; }
+.checkout-sticky-bar button[aria-busy=true]::before { content: ''; display: inline-block; width: 1em; height: 1em; margin-right: .5em; vertical-align: middle; border: 2px solid #ffffff77; border-top-color: white; border-radius: 50%; animation: shop-spin .8s linear infinite; }
+@media(min-width:769px) { .checkout-sticky-bar { bottom: 12px; } }
+.checkout-whatsapp { display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; font-size: .92rem; line-height: 1.5; cursor: pointer; }
+.checkout-whatsapp input { flex: none; margin-top: 4px; accent-color: #814353; }

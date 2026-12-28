@@ -17,16 +17,26 @@ function sessionKey(scope) {
 }
 
 // The server verifies signatures. Here, claims prevent mixing identities in storage.
-function tokenRole(token) {
+function sessionClaims(token) {
+  if (!token) return null;
   try {
     const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const payload = JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=')));
     if (!SESSION_KEYS[payload.role]) return null;
     if (payload.userType && payload.userType !== payload.role) return null;
-    return payload.role;
+    return payload;
   } catch {
     return null;
   }
+}
+
+function tokenRole(token) {
+  return sessionClaims(token)?.role ?? null;
+}
+
+export function customerSessionId(token) {
+  const claims = sessionClaims(token);
+  return claims?.role === 'customer' ? claims.userId ?? null : null;
 }
 
 function migrateLegacySession() {

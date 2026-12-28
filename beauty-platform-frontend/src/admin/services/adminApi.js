@@ -1,8 +1,6 @@
 import API from "../../services/api";
 import cmsStorage, {
   upsertItem,
-  pushAdminNotification,
-  getOperationsStatus,
   setOperationsStatus,
   getBookingSlots,
   setBookingSlots,
@@ -26,6 +24,7 @@ export const getFooterSettings = async () => (await API.get('/admin/footer')).da
 export const saveFooterSettings = async (footer) => (await API.put('/admin/footer', { footer })).data.footer;
 export const saveFirstUserOffers = async (offers) => (await API.put('/admin/first-user-offers', { offers })).data;
 export const listOrders = async () => (await API.get('/admin/orders')).data.orders;
+export const updateOrderStatus = (id, status) => API.patch(`/admin/orders/${id}/status`, { status });
 
 async function adminFetch(method, url, body, storageKey) {
   try {
@@ -60,6 +59,8 @@ export const deleteServiceCategory = (id) => adminFetch("delete", `/admin/servic
 
 /* ── Services ── */
 export const listServices = () => adminFetch("get", "/admin/services", null, KEYS.services);
+export const getSpecialPackages = async () => (await API.get('/admin/special-packages')).data;
+export const saveSpecialPackages = async (config) => (await API.put('/admin/special-packages', config)).data;
 export const saveService = (item) => adminFetch("post", "/admin/services", item, KEYS.services);
 export const deleteService = (id) => adminFetch("delete", `/admin/services/${id}`, { id }, KEYS.services);
 
@@ -93,21 +94,9 @@ export const updateReview = async (item) => (await API.put(`/admin/reviews/${ite
 export const deleteReview = async (id) => (await API.delete(`/admin/reviews/${id}`)).data;
 
 /* ── Notifications ── */
-export const listNotifications = () => {
-  try {
-    return API.get("/admin/notifications").then((r) => r.data?.notifications ?? cmsStorage.get(KEYS.adminNotifications));
-  } catch {
-    return Promise.resolve(cmsStorage.get(KEYS.adminNotifications));
-  }
-};
-
-export const markNotificationRead = (id) => {
-  const list = cmsStorage.get(KEYS.adminNotifications).map((n) =>
-    n.id === id ? { ...n, read: true } : n
-  );
-  cmsStorage.set(KEYS.adminNotifications, list);
-  return API.patch(`/admin/notifications/${id}/read`, null, localOnly).catch(() => {});
-};
+export const listNotifications = async params => (await API.get('/admin/notifications', { params })).data;
+export const markNotificationRead = (id, read = true) =>
+  API.patch('/admin/notifications/' + encodeURIComponent(id) + '/read', { read });
 
 /* ── Users / orders / bookings ── */
 export const listUsers = async () => {
@@ -115,14 +104,20 @@ export const listUsers = async () => {
   return data?.users ?? [];
 };
 export const getUsersDashboard = async () => (await API.get('/admin/users')).data;
+export const getAdminCustomer = async id => (await API.get('/admin/users/' + encodeURIComponent(id))).data.user;
 
 export const listBookings = async () => {
     const { data } = await API.get("/admin/bookings");
     return data?.bookings ?? [];
 };
 
-export const updateBookingStatus = (id, status) =>
-  API.patch(`/admin/bookings/${id}/status`, { status });
+export const rescheduleBooking = (id, details) => API.post('/admin/bookings/' + encodeURIComponent(id) + '/reschedule', details);
+export const recordBookingRefund = (id, paymentId, reference) => API.post('/admin/bookings/' + encodeURIComponent(id) + '/manual-refund', { paymentId, reference });
+export const collectBookingCash = (id) => API.post('/admin/bookings/' + encodeURIComponent(id) + '/cash-received');
+export const updateBookingStatus = (id, status, expectedVersion, expectedQuote) =>
+  API.patch(`/admin/bookings/${id}/status`, { status, expectedVersion, expectedQuote });
+export const updateCompensation = (id, expectedVersion, action, reference) =>
+  API.post('/admin/bookings/' + encodeURIComponent(id) + '/compensation', { expectedVersion, action, reference });
 
 export const getDashboardStats = async () => {
   const orders = userStorage.getOrders();
@@ -154,31 +149,25 @@ export const getDashboardStats = async () => {
     );
   }
 
-  const notifications = cmsStorage.get(KEYS.adminNotifications);
   const reviews = cmsStorage.get(KEYS.reviews).filter((r) => r.status === "pending");
   return {
     users,
     orders: orderCount,
     bookings: typeof bookings === "number" ? bookings : bookings.length,
     revenue,
-    unreadNotifications: notifications.filter((n) => !n.read).length,
     pendingReviews: reviews.length,
   };
 };
 
 /* ── Operations control (booking / ordering availability) ── */
+export const getBookingCharge = async () => (await API.get('/admin/booking-charge')).data.amountPaise;
+export const saveBookingCharge = async (amountPaise) =>
+  (await API.put('/admin/booking-charge', { amountPaise })).data.amountPaise;
+
 export const fetchOperationsStatus = async () => {
-  try {
-    const { data } = await API.get("/admin/operations", localOnly);
-    const status = data?.operations ?? data;
-    if (status && typeof status === "object") {
-      setOperationsStatus(status);
-      return getOperationsStatus();
-    }
-  } catch {
-    /* fall through */
-  }
-  return getOperationsStatus();
+  const { data } = await API.get("/admin/operations");
+  if (!data?.operations) throw new Error("Missing operations settings");
+  return data.operations;
 };
 
 /* ── Admin team ── */
@@ -193,13 +182,9 @@ export const createAdminUser = async ({ email, password, name }) => {
 };
 
 export const updateOperationsStatus = async (payload) => {
-  try {
-    const { data } = await API.put("/admin/operations", payload, localOnly);
-    const status = data?.operations ?? data ?? payload;
-    return setOperationsStatus(status);
-  } catch {
-    return setOperationsStatus(payload);
-  }
+  const { data } = await API.put("/admin/operations", payload);
+  if (typeof data?.operations?.productStoreEnabled !== 'boolean') throw new Error('Save was not confirmed');
+  return setOperationsStatus(data.operations);
 };
 
 /* ── Booking time slots ── */
@@ -227,5 +212,3 @@ export const updateBookingSlots = async (slots) => {
   }
   return setBookingSlots(slots);
 };
-
-export { pushAdminNotification };

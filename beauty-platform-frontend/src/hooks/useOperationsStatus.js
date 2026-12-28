@@ -1,49 +1,45 @@
-import { useEffect, useState } from "react";
-import {
-  getOperationsStatus,
-  DEFAULT_OPERATIONS,
-  KEYS,
-} from "../services/cmsStorage";
-import { getOperations } from "../services/cmsService";
+import { createContext, useContext, useEffect, useState } from 'react';
+import { DEFAULT_OPERATIONS, KEYS } from '../services/cmsStorage';
+import { getOperations } from '../services/cmsService';
 
-/**
- * Reactive operations status — listens to admin updates in the same tab
- * (CustomEvent) and across tabs (storage event), and refreshes from the
- * API once on mount.
- *
- * Returns: { servicesOpen, productsOpen, serviceMessage, productMessage,
- *           globalBanner, updatedAt }
- */
-export default function useOperationsStatus() {
-  const [status, setStatus] = useState(() => getOperationsStatus());
+const OperationsContext = createContext(DEFAULT_OPERATIONS);
 
+// One server snapshot for navigation, cart, offers and checkout. Browser cache
+// must never open a store that has been hidden since the previous visit.
+export function OperationsProvider({ children }) {
+  const [status, setStatus] = useState(null);
   useEffect(() => {
-    let cancelled = false;
-
-    getOperations()
-      .then((s) => {
-        if (!cancelled && s) setStatus(s);
-      })
-      .catch(() => {});
-
-    const handleLocal = (e) => {
-      setStatus(e.detail || getOperationsStatus());
-    };
-    const handleStorage = (e) => {
-      if (e.key === KEYS.operations) {
-        setStatus(getOperationsStatus());
+    let sequence = 0;
+    const refresh = async () => {
+      const request = ++sequence;
+      try {
+        const current = await getOperations();
+        if (request === sequence) setStatus({ ...DEFAULT_OPERATIONS, ...current, productStoreEnabled: current.productStoreEnabled === true });
+      } catch {
+        if (request === sequence) setStatus(previous => ({ ...(previous || DEFAULT_OPERATIONS), productStoreEnabled: false }));
       }
     };
-
-    window.addEventListener("oraya:operations", handleLocal);
-    window.addEventListener("storage", handleStorage);
-
+    const saved = event => { sequence++; setStatus(event.detail); };
+    const storage = event => { if (event.key === KEYS.operations) refresh(); };
+    const visible = () => { if (!document.hidden) refresh(); };
+    refresh();
+    const timer = window.setInterval(visible, 30000);
+    window.addEventListener('focus', visible);
+    window.addEventListener('storage', storage);
+    window.addEventListener('oraya:operations', saved);
     return () => {
-      cancelled = true;
-      window.removeEventListener("oraya:operations", handleLocal);
-      window.removeEventListener("storage", handleStorage);
+      sequence++;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', visible);
+      window.removeEventListener('storage', storage);
+      window.removeEventListener('oraya:operations', saved);
     };
   }, []);
+  return <OperationsContext.Provider value={status || { ...DEFAULT_OPERATIONS, loading: true }}>
+    {children}
+  </OperationsContext.Provider>;
+}
 
-  return status || DEFAULT_OPERATIONS;
+export default function useOperationsStatus() {
+  return useContext(OperationsContext);
 }

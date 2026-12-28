@@ -1,5 +1,8 @@
 // src/pages/Home/Home.js
 import { useState, useEffect } from "react";
+import useOperationsStatus from '../../hooks/useOperationsStatus';
+import { isProductContent } from '../../utils/productStore';
+import CatalogLoader from '../../components/loaders/CatalogLoader';
 import Navbar from "../../components/Navbar/Navbar";
 import Hero from "../../components/Hero/Hero";
 import './Home.css';
@@ -16,19 +19,19 @@ import CartPanel from "../../components/Cart/CartPanel";
 import OperationsNotice from "../../components/OperationsNotice/OperationsNotice";
 
 import {
-  getServiceCategories,
   getProductCategories,
   getProducts,
   getMakeupBanners,
   getOffers,
 } from "../../services/cmsService";
-import { fetchPopularServices } from "../../services/servicesCatalogService";
+import { fetchCategories, fetchPopularServices } from "../../services/servicesCatalogService";
+import { isPackagesCategory } from "../../utils/packageCategory";
 
 export default function Home() {
+  const { productStoreEnabled } = useOperationsStatus();
   const [categories, setCategories] = useState([]);
   const [mostBookedServices, setMostBookedServices] = useState([]);
   const [products, setProducts] = useState([]);
-  const [packages, setPackages] = useState([]);
   const [makeupBanners, setMakeupBanners] = useState([]);
   const [serviceOffers, setServiceOffers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -36,22 +39,14 @@ export default function Home() {
   useEffect(() => {
     async function fetchHomeData() {
       try {
-        const [cats, popular, pCats, prods, banners, offers] = await Promise.all([
-          getServiceCategories(),
+        const [cats, popular, banners, offers] = await Promise.all([
+          fetchCategories(),
           fetchPopularServices(6),
-          getProductCategories(),
-          getProducts(),
           getMakeupBanners(),
           getOffers(),
         ]);
 
-        setCategories(
-          (cats || []).map((c) => ({
-            id: c.id,
-            name: c.name,
-            image: c.image,
-          }))
-        );
+        setCategories(cats);
 
         setMostBookedServices(
           (popular || []).map((s) => ({
@@ -65,21 +60,6 @@ export default function Home() {
           }))
         );
 
-        setProducts(
-          (prods || []).slice(0, 8).map((p) => ({
-            ...p,
-            id: p.id,
-            name: p.name,
-            category: pCats?.find((c) => c.id === p.categoryId)?.name || "",
-            price: p.price,
-            rating: p.rating || 4.8,
-            image: p.image,
-            badge: p.badge,
-          }))
-        );
-
-        setPackages([]);
-
         setMakeupBanners(banners || []);
         setServiceOffers(offers || []);
       } catch (error) {
@@ -92,6 +72,17 @@ export default function Home() {
     fetchHomeData();
   }, []);
 
+  useEffect(() => {
+    if (!productStoreEnabled) { setProducts([]); return; }
+    let active = true;
+    Promise.all([getProductCategories(), getProducts()]).then(([categories, items]) => {
+      if (active) setProducts(items.slice(0, 8).map(p => ({
+        ...p, category: categories.find(c => c.id === p.categoryId)?.name || '', rating: p.rating || 4.8,
+      })));
+    }).catch(() => { if (active) setProducts([]); });
+    return () => { active = false; };
+  }, [productStoreEnabled]);
+
   return (
     <div className="app-layout">
       <Navbar />
@@ -99,13 +90,14 @@ export default function Home() {
       <main className="main-content home-main" style={{ paddingBottom: "80px" }}>
         <OperationsNotice scope="all" />
         <Hero />
+        {isLoading && <CatalogLoader label="Loading services…" />}
 
         {!isLoading && <ExploreServicesSection categories={categories} />}
         {!isLoading && <MostBookedSection services={mostBookedServices} />}
         {!isLoading && <OffersStripeSection offers={serviceOffers} />}
-        {!isLoading && <PackagesSection packages={packages} />}
-        {!isLoading && <AdBannerSection banners={makeupBanners} />}
-        {!isLoading && <ProductsSection products={products} />}
+        {!isLoading && categories.some(isPackagesCategory) && <PackagesSection />}
+        {!isLoading && <AdBannerSection banners={makeupBanners.filter(b => productStoreEnabled || !isProductContent(b))} />}
+        {!isLoading && productStoreEnabled && <ProductsSection products={products} />}
       </main>
 
       <BottomNav />

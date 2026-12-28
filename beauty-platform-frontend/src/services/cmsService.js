@@ -1,8 +1,6 @@
 import API from "./api";
 import cmsStorage, {
   getPublished,
-  getOperationsStatus,
-  setOperationsStatus,
   KEYS,
 } from "./cmsStorage";
 
@@ -50,16 +48,9 @@ export const getMakeupBanners = () =>
   fetchOrLocal(() => API.get("/cms/makeup-banners"), KEYS.makeupBanners);
 
 export async function getOperations() {
-  try {
-    const { data } = await API.get("/cms/operations");
-    const status = data?.operations ?? data;
-    if (status && typeof status === "object") {
-      setOperationsStatus(status);
-    }
-  } catch {
-    /* fallback to local cache */
-  }
-  return getOperationsStatus();
+  const { data } = await API.get("/cms/operations", { timeout: 8000 });
+  if (!data?.operations) throw new Error('Missing operations settings');
+  return data.operations;
 }
 
 export const getApprovedReviews = async () => {

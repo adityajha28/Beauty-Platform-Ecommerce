@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import cmsStorage, { KEYS } from "../../services/cmsStorage";
+import { useLocation, useNavigate } from "react-router-dom";
+import AdminNotifications from './AdminNotifications';
 import authService from "../../auth/services/authService";
 import API from '../../services/api';
 import useSession from '../../auth/hooks/useSession';
@@ -13,16 +13,16 @@ const TITLES = {
   "/admin/products": "Products",
   "/admin/offers": "Offers",
   "/admin/content": "Homepage content",
+  "/admin/footer": "Footer",
   "/admin/orders": "Orders",
   "/admin/bookings": "Bookings",
   "/admin/users": "Users",
   "/admin/reviews": "Reviews",
 };
 
-export default function AdminTopbar({ onMenuToggle, menuOpen = false }) {
+export default function AdminTopbar({ onMenuToggle, menuButton, menuOpen = false }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const [unread, setUnread] = useState(0);
   const { token } = useSession('admin');
   const [account, setAccount] = useState(null);
   const user = account?.token === token ? account.user : null;
@@ -46,21 +46,8 @@ export default function AdminTopbar({ onMenuToggle, menuOpen = false }) {
     navigate('/admin/login', { replace: true });
   };
 
-  useEffect(() => {
-    const refresh = () => {
-      const list = cmsStorage.get(KEYS.adminNotifications);
-      setUnread(list.filter((n) => !n.read).length);
-    };
-    refresh();
-    window.addEventListener("storage", refresh);
-    const id = setInterval(refresh, 5000);
-    return () => {
-      window.removeEventListener("storage", refresh);
-      clearInterval(id);
-    };
-  }, [pathname]);
-
-  const title = TITLES[pathname] || "Admin";
+  const title = pathname.startsWith("/admin/bookings/") ? "Booking details"
+    : pathname.startsWith("/admin/users/") ? "User details" : TITLES[pathname] || "Admin";
 
   return (
     <header className="admin-topbar">
@@ -69,6 +56,8 @@ export default function AdminTopbar({ onMenuToggle, menuOpen = false }) {
           type="button"
           className="admin-menu-btn"
           aria-label={menuOpen ? "Close menu" : "Open menu"}
+          ref={menuButton}
+          aria-controls="admin-navigation"
           aria-expanded={menuOpen}
           onClick={onMenuToggle}
         >
@@ -83,10 +72,7 @@ export default function AdminTopbar({ onMenuToggle, menuOpen = false }) {
       </div>
 
       <div className="admin-topbar-actions">
-        <Link to="/admin/dashboard#notifications" className="admin-notif-btn">
-          <span className="admin-notif-label">Alerts</span>
-          {unread > 0 && <span className="admin-notif-badge">{unread}</span>}
-        </Link>
+        {token && <AdminNotifications key={token} />}
         <span className="admin-topbar-user" title={user ? `Signed in as ${user.email}` : name} aria-label={user ? `Signed in as ${user.name || user.email}, ${user.email}` : name}>
           <span className="admin-user-avatar" aria-hidden="true">{initials}</span>
           <span className="admin-user-details">

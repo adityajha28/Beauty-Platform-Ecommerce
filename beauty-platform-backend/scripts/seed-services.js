@@ -4,6 +4,7 @@
 require('dotenv').config();
 
 const repo = require('../src/modules/services/services.repository');
+const { findCategory } = require('../src/modules/services/specialPackages');
 
 const categories = [
   {
@@ -150,6 +151,7 @@ async function main() {
   console.log('Seeding services catalog...');
 
   for (const cat of categories) {
+    if (cat.id === 'cat_packages' && findCategory(await repo.listCategories())) continue;
     await repo.upsertCategory(cat);
     console.log(`  category: ${cat.name}`);
   }
@@ -160,13 +162,10 @@ async function main() {
     console.log(`  service: ${svc.name}`);
   }
 
-  await repo.setOperations({
-    servicesOpen: true,
-    productsOpen: true,
-    serviceMessage: 'Service bookings are temporarily paused. Please check back soon.',
-    productMessage: 'Product orders are temporarily paused. Please check back soon.',
-    globalBanner: '',
-  });
+  // Re-seeding services must never reset the admin's store or booking controls.
+  if (!(await repo.getOperations())) {
+    await repo.setOperations({ revision: 0, servicesOpen: true, productStoreEnabled: false, productsOpen: true });
+  }
 
   console.log('Services seed complete.');
 }

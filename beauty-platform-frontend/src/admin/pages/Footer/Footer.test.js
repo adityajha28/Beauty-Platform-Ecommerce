@@ -17,6 +17,48 @@ beforeEach(() => {
   getPublicFooter.mockResolvedValue(defaults);
 });
 
+test('previews the unsaved draft in both layouts without publishing or loading public data', async () => {
+  render(<MemoryRouter><AdminFooter /></MemoryRouter>);
+  const description = await screen.findByLabelText('Brand description');
+  const save = screen.getByRole('button', { name: 'Save footer' });
+  expect(save).toBeDisabled();
+  fireEvent.change(description, { target: { value: 'A preview of our new description' } });
+  expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  const live = screen.getByRole('complementary', { name: 'Live footer preview' });
+  expect(within(live).getByText('A preview of our new description')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Call to action'));
+  fireEvent.click(screen.getByLabelText('Show call to action'));
+  fireEvent.click(screen.getByRole('button', { name: 'Preview footer' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Footer preview' });
+  for (const layout of ['Mobile', 'Desktop']) {
+    const button = within(dialog).getByRole('button', { name: layout });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByText('A preview of our new description')).toBeInTheDocument();
+    expect(within(dialog).queryByText(defaults.ctaTitle)).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Salon Services').closest('[inert]')).toBeTruthy();
+  }
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  expect(description).toHaveValue('A preview of our new description');
+  expect(save).toBeEnabled();
+  expect(saveFooterSettings).not.toHaveBeenCalled();
+  expect(getPublicFooter).not.toHaveBeenCalled();
+});
+
+test('reveals incomplete link fields when saving a collapsed section', async () => {
+  render(<MemoryRouter><AdminFooter /></MemoryRouter>);
+  const toggle = await screen.findByText('Explore links');
+  fireEvent.click(toggle);
+  fireEvent.click(screen.getByRole('button', { name: 'Add explore link' }));
+  fireEvent.click(toggle);
+  expect(toggle.closest('details')).not.toHaveAttribute('open');
+  const form = toggle.closest('form');
+  expect(form.checkValidity()).toBe(false);
+  expect(toggle.closest('details')).toHaveAttribute('open');
+  expect(saveFooterSettings).not.toHaveBeenCalled();
+});
+
 test('admin edits footer contacts, text, social links and order, then saves the complete settings', async () => {
   render(<MemoryRouter><AdminFooter /></MemoryRouter>);
   fireEvent.change(await screen.findByLabelText('Contact email'), { target: { value: 'new@example.com' } });

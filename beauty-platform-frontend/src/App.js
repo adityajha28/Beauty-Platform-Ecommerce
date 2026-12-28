@@ -1,17 +1,22 @@
 // src/App.js
+import RouteScroll from "./components/ScrollToTop/RouteScroll";
+import PurchaseStatus from "./components/catalog/PurchaseStatus";
 import { Routes, Route, useLocation } from "react-router-dom";
 
 /* ── User pages ── */
 import Home     from "./pages/Home/Home";
 import Products from "./pages/Products/Products";
+import StoreRoutes from "./pages/Products/StoreRoutes";
 import Services from "./pages/Services/Services"; // ✅ ADDED SERVICES IMPORT
 import Cart     from "./pages/Cart/Cart";
 import CheckoutRouter from "./pages/Checkout/CheckoutRouter";
 import CheckoutSuccess from "./pages/Checkout/CheckoutSuccess";
+import Activity from './pages/Activity/Activity';
 import Profile  from "./pages/Profile/Profile";
 import Onboarding from "./pages/Onboarding/Onboarding";
 import AccountMenu from "./pages/Account/AccountMenu";
 import Careers  from "./pages/Careers/Careers";
+import LegalPage from "./pages/Legal/LegalPage";
 import Wishlist from "./pages/Wishlist/Wishlist";
 
 /* ── Auth ── */
@@ -63,9 +68,9 @@ function App() {
 
   // Logic to hide WhatsApp on Admin and 404 pages
   // ✅ ADDED "/services" TO VALID PATHS
-  const validUserPaths = ["/", "/products", "/services", "/careers", "/wishlist", "/auth", "/cart", "/checkout", "/checkout/success", "/profile", "/account", "/onboarding"];
+  const validUserPaths = ["/", "/products", "/services", "/careers", "/terms", "/privacy", "/wishlist", "/auth", "/cart", "/checkout", "/checkout/success", "/profile", "/account", "/onboarding"];
   const isAdminRoute = location.pathname.startsWith("/admin");
-  const isNotFound = !validUserPaths.includes(location.pathname) && !isAdminRoute;
+  const isNotFound = !validUserPaths.includes(location.pathname) && !/^\/(bookings|orders)(\/|$)/.test(location.pathname) && !isAdminRoute;
   const showWhatsapp = !isAdminRoute && !isNotFound;
 
   return (
@@ -73,8 +78,17 @@ function App() {
       <ReviewsProvider>
       {/* Global notification toasts (app-wide, not auth-specific) */}
       <NotificationProvider />
+      <RouteScroll />
+      {showWhatsapp && !["/auth", "/onboarding"].includes(location.pathname) && <PurchaseStatus />}
 
+      <StoreRoutes>
       <Routes>
+        <Route path="/terms" element={<LegalPage type="terms" />} />
+        <Route path="/privacy" element={<LegalPage type="privacy" />} />
+        <Route path="/bookings" element={<ProtectedRoute><Activity type="booking" /></ProtectedRoute>} />
+        <Route path="/bookings/:id" element={<ProtectedRoute><Activity type="booking" /></ProtectedRoute>} />
+        <Route path="/orders" element={<ProtectedRoute><Activity type="order" /></ProtectedRoute>} />
+        <Route path="/orders/:id" element={<ProtectedRoute><Activity type="order" /></ProtectedRoute>} />
 
         {/* ════════════════════════
             PUBLIC ROUTES
@@ -243,7 +257,7 @@ function App() {
         />
 
         <Route
-          path="/admin/bookings"
+          path="/admin/bookings/:id?"
           element={
             <AdminRoute>
               <AdminBookings />
@@ -261,7 +275,7 @@ function App() {
         />
 
         <Route
-          path="/admin/users"
+          path="/admin/users/:id?"
           element={
             <AdminRoute>
               <AdminUsers />
@@ -324,8 +338,9 @@ function App() {
         <Route path="*" element={<NotFound />} />
 
       </Routes>
+      </StoreRoutes>
 
-      {!isAdminRoute && <ClientReviews />}
+      {!isAdminRoute && !["/terms", "/privacy"].includes(location.pathname) && <ClientReviews />}
       {!isAdminRoute && <Footer />}
 
       {/* RENDER CONDITIONALLY */}

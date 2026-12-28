@@ -1,10 +1,11 @@
 const contentService = require('./content.service');
+const { publicItems, requireStore } = require('../products/productStore');
 
 const sendItems = (res, items) => res.json({ items });
 
 exports.listOffers = async (req, res, next) => {
   try {
-    sendItems(res, await contentService.getPublicOffers());
+    sendItems(res, await publicItems(await contentService.getPublicOffers()));
   } catch (e) {
     next(e);
   }
@@ -12,7 +13,7 @@ exports.listOffers = async (req, res, next) => {
 
 exports.listHeroSlides = async (req, res, next) => {
   try {
-    sendItems(res, await contentService.getPublicHeroSlides());
+    sendItems(res, await publicItems(await contentService.getPublicHeroSlides()));
   } catch (e) {
     next(e);
   }
@@ -20,7 +21,7 @@ exports.listHeroSlides = async (req, res, next) => {
 
 exports.listMakeupBanners = async (req, res, next) => {
   try {
-    sendItems(res, await contentService.getPublicMakeupBanners());
+    sendItems(res, await publicItems(await contentService.getPublicMakeupBanners()));
   } catch (e) {
     next(e);
   }
@@ -29,7 +30,7 @@ exports.listMakeupBanners = async (req, res, next) => {
 exports.listReviews = async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
-    sendItems(res, await contentService.getApprovedReviews());
+    sendItems(res, await publicItems(await contentService.getApprovedReviews()));
   } catch (e) {
     next(e);
   }
@@ -37,6 +38,7 @@ exports.listReviews = async (req, res, next) => {
 
 exports.submitReview = async (req, res, next) => {
   try {
+    if (req.body.targetType === 'product') await requireStore();
     const review = await require('../reviews/reviews.service').submit(req.body, req.user.userId);
     res.status(201).json({ message: 'Review submitted for approval', review });
   } catch (e) {

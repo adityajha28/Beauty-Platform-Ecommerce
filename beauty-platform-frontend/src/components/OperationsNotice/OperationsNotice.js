@@ -15,7 +15,7 @@ export default function OperationsNotice({ scope = "all", compact = false }) {
   const showServices =
     (scope === "services" || scope === "all") && ops.servicesOpen === false;
   const showProducts =
-    (scope === "products" || scope === "all") && ops.productsOpen === false;
+    ops.productStoreEnabled && (scope === "products" || scope === "all") && ops.productsOpen === false;
   const showGlobal = scope === "all" && !!ops.globalBanner;
 
   if (!showServices && !showProducts && !showGlobal) return null;

@@ -1,19 +1,19 @@
 {
   "logoUrl": "",
   "logoAlt": "Oraya Beauty",
-  "description": "Redefining luxury beauty. Premium salon services and exclusive cosmetics curated for your perfect glow.",
+  "description": "Professional beauty services in the comfort of your home, with carefully selected products to complement your everyday care.",
   "tagline": "Nagpur · Since 2024",
   "ctaEnabled": true,
-  "ctaTitle": "Your glow, our craft",
-  "ctaText": "Book salon services or shop premium cosmetics today.",
-  "ctaLabel": "Book Now",
+  "ctaTitle": "A little time, just for you",
+  "ctaText": "Discover beauty care that fits comfortably into your day.",
+  "ctaLabel": "Explore Services",
   "ctaLink": "/services",
   "exploreTitle": "Explore",
   "careTitle": "Client Care",
   "contactTitle": "Contact Us",
   "phone": "+91 92724 73557",
-  "email": "hello@orayabeauty.com",
-  "address": "Premium Arcade, Nagpur, MH",
+  "email": "support@orayabeauty.in",
+  "address": "Plot No. 288, JayDurga Society, Ashirwaadnagar, Nagpur, Maharashtra 440030",
   "copyrightText": "© {year} Oraya Beauty. All rights reserved.",
   "exploreLinks": [
     { "label": "Home", "url": "/", "isActive": true },
@@ -26,7 +26,7 @@
     { "label": "My Account", "url": "/profile", "isActive": true },
     { "label": "Shopping Cart", "url": "/cart", "isActive": true },
     { "label": "Checkout", "url": "/checkout", "isActive": true },
-    { "label": "Support", "url": "mailto:hello@orayabeauty.com", "isActive": true }
+    { "label": "Support", "url": "mailto:support@orayabeauty.in", "isActive": true }
   ],
   "legalLinks": [
     { "label": "Privacy Policy", "url": "/privacy", "isActive": true },

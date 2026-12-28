@@ -361,3 +361,5 @@
 .checkout-offer-option span, .checkout-offer-option small { font-size: 12px; overflow-wrap: anywhere; }
 .checkout-offer-option button { max-width: 48%; min-height: 44px; padding: 8px 12px; border: 1px dashed #74382f; border-radius: 8px; background: white; color: #74382f; font-weight: 700; overflow-wrap: anywhere; cursor: pointer; }
 .checkout-offer-option button:disabled { opacity: .6; cursor: wait; }
+
+.address-add { width: 100%; border: 1px dashed #af8095; border-radius: 12px; min-height: 46px; background: #fcf7f9; color: #68354c; font-weight: 650; }

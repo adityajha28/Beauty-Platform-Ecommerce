@@ -1,25 +1,27 @@
-import { Link } from "react-router-dom";
+import { useState } from 'react';
+import { useUser } from '../../context/UserContext';
+import CustomerDialog from '../catalog/CustomerDialog';
+import AddressForm from './AddressForm';
 import "./user-components.css";
 
 export default function AddressPicker({ addresses, selectedId, onSelect }) {
-  if (!addresses.length) {
-    return (
-      <div className="addr-picker">
-        <p className="uc-area-note">No saved address. Add one to continue.</p>
-        <Link to="/profile?tab=addresses" className="uc-btn-primary" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
-          Add Address
-        </Link>
-      </div>
-    );
-  }
+  const [adding, setAdding] = useState(false);
+  const { saveAddress } = useUser();
+  const submit = async form => {
+    const saved = await saveAddress(form);
+    onSelect(saved);
+    setAdding(false);
+  };
 
   return (
     <div className="addr-picker">
+      {!addresses.length && <p>Add an address to continue.</p>}
       {addresses.map((addr) => (
         <button
           key={addr.id}
           type="button"
           className={`addr-card${selectedId === addr.id ? " selected" : ""}`}
+          aria-pressed={selectedId === addr.id}
           onClick={() => onSelect(addr)}
         >
           <span className="addr-card-radio" aria-hidden="true" />
@@ -35,6 +37,8 @@ export default function AddressPicker({ addresses, selectedId, onSelect }) {
           </div>
         </button>
       ))}
+      <button className="address-add" type="button" onClick={() => setAdding(true)}>+ Add an address</button>
+      {adding && <CustomerDialog title="Add an address" onClose={() => setAdding(false)}><div className="catalog-dialog-body"><AddressForm initial={{ isDefault: !addresses.length }} onSubmit={submit} submitLabel="Save and use this address" /></div></CustomerDialog>}
     </div>
   );
 }

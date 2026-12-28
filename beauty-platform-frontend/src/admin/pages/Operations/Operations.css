@@ -1,3 +1,12 @@
+.ops-charge-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .8rem;
+}
+.ops-charge-controls .admin-field { max-width: 100%; }
+.ops-charge-controls .admin-btn { min-height: 42px; }
+
 .admin-ops .ops-card {
   padding: 1.5rem;
   display: flex;
@@ -16,7 +25,7 @@
 
 .ops-toggle-info {
   flex: 1;
-  min-width: 240px;
+  min-width: min(180px, 100%);
 }
 
 .ops-toggle-info h3 {
@@ -102,6 +111,7 @@
 .ops-switch input:checked + span {
   background: #15803d;
 }
+.ops-switch input:disabled + span { cursor: not-allowed; opacity: .55; }
 
 .ops-switch input:checked + span::before {
   transform: translateX(26px);

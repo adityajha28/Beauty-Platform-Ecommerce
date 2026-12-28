@@ -2,9 +2,8 @@ const router = require('express').Router();
 const { randomUUID } = require('node:crypto');
 const { UpdateCommand } = require('@aws-sdk/lib-dynamodb');
 const client = require('../../config/dynamoDoc');
-const store = require('../../database/store');
 const TABLES = require('../../database/tables');
-const { mapCustomer } = require('./users.service');
+const { getCustomerById } = require('./users.service');
 const { verifyToken } = require('../../middleware/auth.middleware');
 const { asyncRoute, customerOnly } = require('../../utils/http');
 const AppError = require('../../utils/appError');
@@ -26,11 +25,21 @@ function cleanAddress(body) {
   return result;
 }
 async function load(userId) {
-  const user = await store.get(TABLES.USERS, { userId });
-  if (!user || (user.role && user.role !== 'customer')) throw new AppError('User not found', 404);
-  return mapCustomer(user);
+  const user = await getCustomerById(userId);
+  if (!user) throw new AppError('User not found', 404);
+  return user;
 }
 router.use(verifyToken, customerOnly);
+const preferences = require('../whatsapp/preferences');
+router.get('/me/whatsapp', asyncRoute(async (req, res) => {
+  const user = await preferences.getUser(req.user.userId);
+  res.set('Cache-Control', 'no-store').json({ enabled: user.whatsappMarketing?.enabled === true && user.whatsappMarketing.phone === user.phone });
+}));
+router.put('/me/whatsapp', asyncRoute(async (req, res) => {
+  const user = await preferences.getUser(req.user.userId);
+  const choice = await preferences.update(user, req.body.enabled, 'profile');
+  res.json({ enabled: choice.enabled });
+}));
 router.get('/me', asyncRoute(async (req, res) => res.json({ user: await load(req.user.userId) })));
 router.put('/me', asyncRoute(async (req, res) => {
   await load(req.user.userId);

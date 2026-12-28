@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AdminLayout from "../../layout/AdminLayout";
+import BookingCharge from "./BookingCharge";
 import {
   fetchOperationsStatus,
   updateOperationsStatus,
@@ -25,22 +26,34 @@ export default function AdminOperations() {
   const [status, setStatus] = useState(DEFAULT_OPERATIONS);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    (async () => {
-      const current = await fetchOperationsStatus();
-      setStatus(current);
-    })();
-  }, []);
+    let active = true;
+    setLoading(true);
+    setError('');
+    fetchOperationsStatus().then(current => {
+      if (active) { setStatus(current); setLoading(false); }
+    }).catch(() => { if (active) setError('Could not load operations settings.'); });
+    return () => { active = false; };
+  }, [reload]);
 
   const set = (k, v) => setStatus((s) => ({ ...s, [k]: v }));
 
   const persist = async (patch = {}) => {
+    if (saving || loading) return;
     setSaving(true);
-    const next = await updateOperationsStatus({ ...status, ...patch });
-    setStatus(next);
-    setSavedAt(new Date());
-    setSaving(false);
+    setError('');
+    setSavedAt(null);
+    try {
+      const next = await updateOperationsStatus({ ...status, ...patch });
+      setStatus(next);
+      setSavedAt(new Date());
+    } catch (err) {
+      setError(err.response?.data?.message || 'Save not confirmed. Reload to check the current settings.');
+    } finally { setSaving(false); }
   };
 
   const handleSubmit = (e) => {
@@ -58,9 +71,7 @@ export default function AdminOperations() {
           <div>
             <h1>Operations control</h1>
             <p>
-              Pause or resume bookings and orders site-wide. Users see an
-              unavailable notice and the “Book / Add to Cart” buttons stay
-              disabled until you resume.
+              Manage service bookings, product store visibility and order availability.
             </p>
           </div>
           {savedAt && !saving && (
@@ -70,7 +81,14 @@ export default function AdminOperations() {
           )}
         </header>
 
-        <form className="admin-card ops-card" onSubmit={handleSubmit}>
+        <BookingCharge />
+
+        {error && <p role="alert" className="admin-msg-error">{error}{' '}
+          <button className="admin-btn admin-btn-secondary" onClick={() => setReload(n => n + 1)}>Reload settings</button>
+        </p>}
+        {loading && !error && <p role="status">Loading operations…</p>}
+        {!loading && <form onSubmit={handleSubmit}>
+          <fieldset disabled={saving} className="admin-card ops-card">
           <div className="ops-toggle-row">
             <div className="ops-toggle-info">
               <h3>
@@ -97,6 +115,7 @@ export default function AdminOperations() {
             <label className="ops-switch">
               <input
                 type="checkbox"
+                aria-label="Service bookings"
                 checked={!!status.servicesOpen}
                 onChange={(e) =>
                   persist({ servicesOpen: e.target.checked })
@@ -120,16 +139,35 @@ export default function AdminOperations() {
 
           <div className="ops-toggle-row">
             <div className="ops-toggle-info">
+              <h3><span className="ops-icon products" aria-hidden="true">🛍️</span> Product store</h3>
+              <p id="store-help">When off, customers see Coming Soon on the Products page. Your team can still manage the catalogue. Resume everything keeps this setting unchanged.</p>
+              {!status.productStoreEnabled && <p>{status.productsOpen
+                ? 'Turning this on will allow customers to place orders.'
+                : 'Turning this on will allow browsing only. Orders will remain paused.'}</p>}
+              <span className={'admin-badge ' + (status.productStoreEnabled ? 'ok' : 'off')}>
+                {status.productStoreEnabled ? 'Store visible' : 'Coming Soon'}
+              </span>
+            </div>
+            <label className="ops-switch">
+              <input type="checkbox" role="switch" aria-label="Enable product store" aria-describedby="store-help"
+                checked={status.productStoreEnabled === true} onChange={e => persist({ productStoreEnabled: e.target.checked })} />
+              <span />
+            </label>
+          </div>
+          <hr className="ops-sep" />
+
+          <div className="ops-toggle-row">
+            <div className="ops-toggle-info">
               <h3>
                 <span className="ops-icon products">🛍️</span> Product orders
               </h3>
-              <p>Controls every “Add to Cart” / “Buy Now” on the storefront.</p>
+              <p>Pause ordering while keeping a visible store open for browsing.</p>
               <span
                 className={`admin-badge ${
-                  status.productsOpen ? "ok" : "off"
+                  status.productStoreEnabled && status.productsOpen ? "ok" : "off"
                 }`}
               >
-                {status.productsOpen ? (
+                {!status.productStoreEnabled ? 'Store hidden' : status.productsOpen ? (
                   <>
                     <IcoCheck /> Accepting orders
                   </>
@@ -144,7 +182,9 @@ export default function AdminOperations() {
             <label className="ops-switch">
               <input
                 type="checkbox"
-                checked={!!status.productsOpen}
+                aria-label="Product orders"
+                disabled={!status.productStoreEnabled}
+                checked={!!status.productStoreEnabled && !!status.productsOpen}
                 onChange={(e) =>
                   persist({ productsOpen: e.target.checked })
                 }
@@ -203,9 +243,10 @@ export default function AdminOperations() {
               {saving ? "Saving…" : "Save messages"}
             </button>
           </div>
-        </form>
+          </fieldset>
+        </form>}
 
-        <div className="admin-card ops-preview">
+        {!loading && <div className="admin-card ops-preview">
           <h3>Live preview — what users will see</h3>
           {status.globalBanner && (
             <div className="ops-preview-banner global">
@@ -218,20 +259,22 @@ export default function AdminOperations() {
               {status.serviceMessage || DEFAULT_OPERATIONS.serviceMessage}
             </div>
           )}
-          {!status.productsOpen && (
+          {!status.productStoreEnabled && <p>Customers see the Coming Soon page. Product ordering is unavailable.</p>}
+          {status.productStoreEnabled && !status.productsOpen && (
             <div className="ops-preview-banner pause">
               <strong>Products paused:</strong>{" "}
               {status.productMessage || DEFAULT_OPERATIONS.productMessage}
             </div>
           )}
           {status.servicesOpen &&
+            status.productStoreEnabled &&
             status.productsOpen &&
             !status.globalBanner && (
               <p className="admin-empty" style={{ padding: "1rem" }}>
                 All systems go — customers see the full site.
               </p>
             )}
-        </div>
+        </div>}
       </div>
     </AdminLayout>
   );

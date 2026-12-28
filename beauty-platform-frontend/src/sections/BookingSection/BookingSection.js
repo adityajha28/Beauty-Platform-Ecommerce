@@ -10,16 +10,16 @@ export default function BookingSection() {
         <div className="lux-booking-info">
           <span className="lux-booking-chip">Book Appointment</span>
           <h2 className="lux-booking-title">
-            Beauty booking in a <em>mobile-first flow</em>
+            Make time for <em>yourself</em>
           </h2>
           <p className="lux-booking-text">
-            Choose your date, time, and service in one clean, elegant experience built for quick booking.
+            Choose the care you need and an appointment that suits your day. We bring professional beauty services to the comfort of your home.
           </p>
 
           <ul className="lux-booking-features">
             <li><span className="chk">✓</span> Easy appointment scheduling</li>
             <li><span className="chk">✓</span> Custom package requests</li>
-            <li><span className="chk">✓</span> Secure, instant confirmation</li>
+            <li><span className="chk">✓</span> Booking reviewed by our team</li>
           </ul>
         </div>
 

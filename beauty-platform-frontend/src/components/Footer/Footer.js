@@ -4,10 +4,11 @@ import { FaInstagram, FaFacebookF, FaWhatsapp, FaYoutube, FaLinkedinIn, FaLink }
 import BrandLogo from '../BrandLogo/BrandLogo';
 import { getFooterSettings } from '../../services/cmsService';
 import DEFAULTS from '../../constants/footerDefaults.json';
+import useOperationsStatus from '../../hooks/useOperationsStatus';
+import { isProductDestination } from '../../utils/productStore';
 import './Footer.css';
 
 const icons = { instagram: FaInstagram, facebook: FaFacebookF, whatsapp: FaWhatsapp, youtube: FaYoutube, linkedin: FaLinkedinIn, link: FaLink };
-const activeLinks = (links) => links.filter((item) => item.isActive);
 
 function FooterLink({ url, children, ...props }) {
   // The preview also renders unsaved input; never turn unsafe draft URLs into links.
@@ -17,6 +18,9 @@ function FooterLink({ url, children, ...props }) {
 }
 
 export default function Footer({ settings }) {
+  const { productStoreEnabled } = useOperationsStatus();
+  const visible = url => settings || productStoreEnabled || !isProductDestination(url);
+  const activeLinks = links => links.filter(item => item.isActive && visible(item.url));
   const [saved, setSaved] = useState(DEFAULTS);
   useEffect(() => {
     if (settings) return undefined;
@@ -37,10 +41,11 @@ export default function Footer({ settings }) {
   const footer = settings || saved;
   const socials = activeLinks(footer.socialLinks);
   const Container = settings ? 'div' : 'footer';
-  return <Container className="lux-footer">
+  return <div className="footer-viewport" inert={Boolean(settings)}>
+  <Container className="lux-footer">
     <div className="footer-orb footer-orb--1" aria-hidden="true" />
     <div className="footer-orb footer-orb--2" aria-hidden="true" />
-    {footer.ctaEnabled && <div className="footer-cta-strip">
+    {footer.ctaEnabled && visible(footer.ctaLink) && <div className="footer-cta-strip">
       <span className="footer-cta-icon" aria-hidden="true">✦</span>
       <div className="footer-cta-text"><strong>{footer.ctaTitle}</strong><span>{footer.ctaText}</span></div>
       <FooterLink url={footer.ctaLink} className="footer-cta-btn">{footer.ctaLabel}</FooterLink>
@@ -49,7 +54,8 @@ export default function Footer({ settings }) {
       <div className="footer-brand-col">
         {footer.logoUrl ? <Link to="/" className="footer-logo"><img className="footer-custom-logo" src={footer.logoUrl} alt={footer.logoAlt} /></Link>
           : <BrandLogo to="/" className="footer-logo brand-logo--footer" size="md" />}
-        {footer.description && <p className="footer-desc">{footer.description}</p>}
+        {footer.description && <p className="footer-desc">{!settings && !productStoreEnabled && footer.description === DEFAULTS.description
+          ? 'Professional beauty services in the comfort of your home.' : footer.description}</p>}
         {footer.tagline && <div className="footer-tagline"><span className="footer-tagline-dot" />{footer.tagline}</div>}
       </div>
       {['explore', 'care'].map((group) => activeLinks(footer[`${group}Links`]).length > 0 && <div className="footer-links-col" key={group}>
@@ -79,5 +85,6 @@ export default function Footer({ settings }) {
         {activeLinks(footer.legalLinks).map((item, index) => <FooterLink key={index} url={item.url}>{item.label}</FooterLink>)}
       </nav>
     </div>
-  </Container>;
+  </Container>
+  </div>;
 }

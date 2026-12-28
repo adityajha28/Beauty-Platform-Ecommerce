@@ -4,6 +4,9 @@ The workspace had source files but no Git history. This restoration uses the ten
 
 ## Implemented
 
+- Customer activity now has `/bookings`, `/orders` and owner-protected `/:id` detail routes. Checkout redirects directly to the saved record's tracking screen. Lists offer search/active/closed filters; details show real fulfillment status, appointment/date/slot, line items/packages, address/contact/instructions, price breakdown and payment state. They refresh on focus and every 30 seconds while visible, with explicit error/retry states instead of browser-only history fallbacks.
+- Catalog and account navigation expose Your bookings and Your orders. Legacy success and profile-tab URLs lead into the new screens. Admin Orders now supports pending, confirmed, processing, shipped, delivered and cancelled fulfillment statuses; changing fulfillment does not mark cash collected or execute refunds. Closed orders cannot be reopened through that control.
+
 - Customer services and products now open responsive detail dialogs with catalog-authored descriptions, included steps/preparation or ingredients/usage, cart actions, stock notices and item-specific published reviews. Admin catalog forms expose these detail fields.
 - Review buttons on both catalog pages, item dialogs and checkout success open one shared rating/feedback form. Customer login is required. The server supplies the author/contact details and catalog item name, creates a pending review and admin notification atomically, and ignores client-supplied approval/identity claims.
 - Admin Reviews shows customer contact and account information, item/type, rating, feedback and timestamps with status/type/search filters, refresh and explicit failure handling. Approval/rejection is the only publication control; review text is not overwritten by moderation requests.
@@ -102,7 +105,7 @@ Integration tests create unique `restore_test_<timestamp>_` tables in DynamoDB L
 
 ## Remaining integration limits
 
-- No payment gateway credentials or verification integration were supplied. Cash payment works; online checkout returns an explicit unavailable error. The frontend no longer invents successful payments after API failures.
+- Service bookings use Razorpay prepayment and can collect the remaining balance online or in cash on arrival. Product orders use COD. See [service payment setup](SERVICE_PAYMENTS.md).
 - Refund APIs record eligible requests; they do not transfer money. Admin password recovery still needs a real email/token delivery provider; no insecure password-reset bypass was introduced.
 - Promotional offer records display in the hero carousel; checkout redemption currently implements the first-N welcome coupons, not a general promotion rules engine.
 - Browser-only historical orders or addresses cannot be reconstructed if they were deleted. The existing frontend can migrate cached addresses only when it can establish a matching account owner.

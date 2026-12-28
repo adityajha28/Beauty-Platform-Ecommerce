@@ -1,9 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from 'react-router-dom';
 import AdminLayout from "../../layout/AdminLayout";
+import CustomerLink from '../../components/CustomerLink';
 import { listReviews, updateReview, deleteReview } from "../../services/adminApi";
 import "../../styles/admin-pages.css";
 
 export default function AdminReviews() {
+  const [params, setParams] = useSearchParams();
+  const reviewId = params.get('review');
   const [reviews, setReviews] = useState([]);
   const [filter, setFilter] = useState("all");
   const [type, setType] = useState('all');
@@ -21,7 +25,7 @@ export default function AdminReviews() {
 
   useEffect(() => { load(); }, [load]);
 
-  const filtered = reviews.filter((r) => (filter === 'all' || r.status === filter) && (type === 'all' || r.targetType === type) && [r.name, r.email, r.phone, r.targetName, r.text].some((value) => String(value || '').toLowerCase().includes(search.toLowerCase())));
+  const filtered = reviewId ? reviews.filter(r => r.id === reviewId) : reviews.filter((r) => (filter === 'all' || r.status === filter) && (type === 'all' || r.targetType === type) && [r.name, r.email, r.phone, r.targetName, r.text].some((value) => String(value || '').toLowerCase().includes(search.toLowerCase())));
 
   const setStatus = async (item, status) => {
     setBusy(item.id); setError('');
@@ -50,6 +54,7 @@ export default function AdminReviews() {
         </header>
         {error && <p role="alert" className="admin-msg-error">{error}</p>}
         {loading && <p role="status">Loading reviews…</p>}
+        {reviewId ? <p><button className="admin-btn admin-btn-secondary" onClick={() => setParams({})}>Back to reviews</button></p> : <>
         <div className="catalog-toolbar"><label>Review type <select value={type} onChange={(event) => setType(event.target.value)}><option value="all">All types</option><option value="service">Services</option><option value="product">Products</option></select></label><label>Search reviews <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Customer, item or feedback" /></label></div>
 
         <div className="admin-tabs">
@@ -58,6 +63,7 @@ export default function AdminReviews() {
           ))}
         </div>
 
+        </>}
         <div className="admin-card admin-table-wrap">
           <table className="admin-table">
             <thead>
@@ -66,7 +72,7 @@ export default function AdminReviews() {
             <tbody>
               {filtered.map((r) => (
                 <tr key={r.id}>
-                  <td><strong>{r.name}</strong><div>{r.email}</div><div>{r.phone}</div><small>User: {r.userId || 'Legacy review'}</small><div><small>{r.createdAt ? new Date(r.createdAt).toLocaleString('en-IN') : ''}</small></div></td>
+                  <td><strong>{r.name}</strong><div>{r.email}</div><div>{r.phone}</div><small><CustomerLink record={r} fallback="Legacy review" /></small><div><small>{r.createdAt ? new Date(r.createdAt).toLocaleString('en-IN') : ''}</small></div></td>
                   <td>{"★".repeat(r.rating || 0)}</td>
                   <td><strong>{r.targetName || r.service || r.targetType}</strong><div>{r.targetType}</div><small>{r.targetId}</small></td>
                   <td style={{ maxWidth: 220 }}>{r.text}</td>
@@ -80,7 +86,7 @@ export default function AdminReviews() {
               ))}
             </tbody>
           </table>
-          {filtered.length === 0 && <p className="admin-empty">No reviews in this filter.</p>}
+          {!loading && !error && filtered.length === 0 && <p className="admin-empty">{reviewId ? 'Review no longer available.' : 'No reviews in this filter.'}</p>}
         </div>
       </div>
     </AdminLayout>

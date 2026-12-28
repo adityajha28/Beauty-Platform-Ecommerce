@@ -15,7 +15,7 @@ export default function PackagesSection({ packages = [] }) {
         <div className="sec-header-flex">
           <div>
             <h2 className="sec-title">Curated <em>Packages</em></h2>
-            <p className="sec-subtitle">Value bundles for your ultimate glow</p>
+            <p className="sec-subtitle">Bring your favourite treatments together in one appointment</p>
           </div>
         </div>
 
@@ -25,12 +25,12 @@ export default function PackagesSection({ packages = [] }) {
           <motion.div 
             className="pkg-card custom-pkg-card"
             whileTap={{ scale: 0.96 }}
-            onClick={() => navigate("/services?category=Custom")}
+            onClick={() => navigate("/services?category=special-packages")}
           >
             <div className="custom-pkg-content">
               <div className="magic-icon"><IcoMagic /></div>
               <h3>Create Your Own Package</h3>
-              <p>Select any 3+ services and get a flat 15% off instantly.</p>
+              <p>Choose your treatments and review the package price.</p>
               <button className="custom-btn">Build Now <IcoArrow /></button>
             </div>
             <div className="custom-pkg-bg" />

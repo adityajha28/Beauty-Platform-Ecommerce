@@ -16,9 +16,24 @@ const env = require('./config/env');
 const settingsRoutes = require('./modules/settings/settings.routes');
 
 app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Referrer-Policy', 'no-referrer');
+  next();
+});
 if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : process.env.TRUST_PROXY);
 const origins = (process.env.CORS_ORIGINS || 'http://localhost:3000').split(',').map((value) => value.trim());
 app.use(cors({ origin: origins }));
+app.post('/api/payments/razorpay/webhook', express.raw({ type: 'application/json' }), require('./utils/http').asyncRoute(async (req, res) => {
+  const gateway = require('./modules/bookings/razorpay');
+  if (!Buffer.isBuffer(req.body) || !gateway.validSignature(req.body, req.get('x-razorpay-signature'), process.env.RAZORPAY_WEBHOOK_SECRET)) {
+    return res.status(400).json({ message: 'Invalid webhook signature' });
+  }
+  const event = JSON.parse(req.body.toString('utf8'));
+  if (event.event === 'payment.captured') await require('./modules/bookings/bookingLifecycle').capture(event.payload?.payment?.entity);
+  res.sendStatus(200);
+}));
+app.use('/api/webhooks/whatsapp', require('./modules/whatsapp/webhook'));
 app.use(express.json());
 const media = require('./modules/media/media.routes');
 app.use('/api/admin', media.router);
@@ -34,10 +49,12 @@ app.get('/api/health', (req, res) => {
     status: 'ok',
     timestamp: new Date().toISOString(),
     auth: {
-      whatsappOtp: whatsapp.configured ? 'live' : whatsapp.devMode ? 'dev_console' : 'not_configured',
+      whatsappOtp: whatsapp.configured ? 'configured' : whatsapp.devMode ? 'dev_console' : 'not_configured',
     },
   });
 });
+
+app.get('/api/ready', require('./services/readiness'));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', require('./modules/users/users.routes'));

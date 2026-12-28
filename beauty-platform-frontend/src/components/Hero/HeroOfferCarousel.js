@@ -2,10 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { getHeroOffers } from '../../services/cmsService';
+import useOperationsStatus from '../../hooks/useOperationsStatus';
+import { isProductContent } from '../../utils/productStore';
 import './HeroOfferCarousel.css';
 
 export default function HeroOfferCarousel() {
-  const [offers, setOffers] = useState([]);
+  const { productStoreEnabled } = useOperationsStatus();
+  const [items, setOffers] = useState([]);
+  const offers = productStoreEnabled ? items : items.filter(item => !isProductContent(item));
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -41,7 +45,7 @@ export default function HeroOfferCarousel() {
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [productStoreEnabled]);
 
   useEffect(() => {
     if (!rotating) return undefined;

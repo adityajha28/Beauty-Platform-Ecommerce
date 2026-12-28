@@ -1,11 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { isUnavailable } from '../utils/availability';
-import {
-  getOperationsStatus,
-  DEFAULT_OPERATIONS,
-  KEYS,
-} from "../services/cmsStorage";
+import { DEFAULT_OPERATIONS } from "../services/cmsStorage";
+import useOperationsStatus from "../hooks/useOperationsStatus";
+import useServiceCart from "./useServiceCart";
+const EMPTY_CART = [];
 
 const CartContext = createContext();
 
@@ -26,37 +25,27 @@ function updateList(list, item) {
   const existing = list.find((p) => p.id === item.id);
   if (existing) {
     return list.map((p) =>
-      p.id === item.id ? { ...p, quantity: p.quantity + 1 } : p
+      p.id === item.id ? { ...p, ...(item.packageServiceIds ? item : {}), quantity: p.quantity + 1 } : p
     );
   }
   return [...list, { ...item, quantity: item.quantity || 1 }];
 }
 
 export const CartProvider = ({ children }) => {
-  const [productItems, setProductItems] = useState([]);
-  const [serviceItems, setServiceItems] = useState([]);
+  const operations = useOperationsStatus();
+  const storeEnabled = operations.productStoreEnabled;
+  const [savedProducts, setProductItems] = useState([]);
+  const productItems = storeEnabled ? savedProducts : EMPTY_CART;
+  const [serviceItems, setServiceItems] = useServiceCart();
   const [cartOpen, setCartOpen] = useState(false);
   /** Which cart tab is active in the panel / cart page */
-  const [cartType, setCartType] = useState("product");
-  const [operations, setOperations] = useState(() => getOperationsStatus());
-
-  useEffect(() => {
-    const handleLocal = (e) => setOperations(e.detail || getOperationsStatus());
-    const handleStorage = (e) => {
-      if (e.key === KEYS.operations) setOperations(getOperationsStatus());
-    };
-    window.addEventListener("oraya:operations", handleLocal);
-    window.addEventListener("storage", handleStorage);
-    return () => {
-      window.removeEventListener("oraya:operations", handleLocal);
-      window.removeEventListener("storage", handleStorage);
-    };
-  }, []);
+  const [selectedType, setCartType] = useState("service");
+  const cartType = storeEnabled ? selectedType : "service";
 
   const isOperational = useCallback(
     (type) => {
       if (type === "service") return operations.servicesOpen !== false;
-      return operations.productsOpen !== false;
+      return operations.productStoreEnabled && operations.productsOpen !== false;
     },
     [operations]
   );
@@ -80,7 +69,7 @@ export const CartProvider = ({ children }) => {
     } else {
       setProductItems(updater);
     }
-  }, []);
+  }, [setServiceItems]);
 
   const addToCart = useCallback(
     (item, type = "product") => {
@@ -142,7 +131,7 @@ export const CartProvider = ({ children }) => {
         setItemsByType(cartType, () => []);
       }
     },
-    [cartType, setItemsByType]
+    [cartType, setItemsByType, setServiceItems]
   );
 
   const productSubtotal = useMemo(() => sumPrice(productItems), [productItems]);

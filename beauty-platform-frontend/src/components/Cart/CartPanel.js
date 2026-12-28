@@ -60,6 +60,9 @@ export default function CartPanel() {
     cartType,
     setCartType,
     productItems,
+    operations,
+    isOperational,
+    blockedMessage,
     serviceItems,
     productCount,
     serviceCount,
@@ -92,13 +95,13 @@ export default function CartPanel() {
 
       <aside className={`cp-panel ${cartOpen ? "is-open" : ""}`} aria-label="Shopping cart">
         <div className="cp-header">
-          <h3 className="cp-title">Your carts</h3>
+          <h3 className="cp-title">{operations.productStoreEnabled ? 'Your carts' : 'Your service cart'}</h3>
           <button type="button" className="cp-close-btn" onClick={() => setCartOpen(false)} aria-label="Close cart">
             <IcoClose />
           </button>
         </div>
 
-        <div className="cp-tabs" role="tablist" aria-label="Cart type">
+        {operations.productStoreEnabled && <div className="cp-tabs" role="tablist" aria-label="Cart type">
           <button
             type="button"
             role="tab"
@@ -119,7 +122,7 @@ export default function CartPanel() {
             Services
             {serviceCount > 0 && <span className="cp-tab-badge">{serviceCount}</span>}
           </button>
-        </div>
+        </div>}
 
         <div className="cp-body">
           {!activeItems.length ? (
@@ -130,8 +133,8 @@ export default function CartPanel() {
               <h4>{isService ? "No services yet" : "No products yet"}</h4>
               <p>
                 {isService
-                  ? "Add services from the Services page — your product cart stays saved."
-                  : "Add products from the shop — your service cart stays saved."}
+                  ? "Explore our treatments and choose a little care for yourself."
+                  : "Discover beauty essentials to complement your daily routine."}
               </p>
               <Link
                 to={isService ? "/services" : "/products"}
@@ -157,7 +160,7 @@ export default function CartPanel() {
             </div>
           )}
 
-          {(productCount > 0 || serviceCount > 0) && (
+          {(isService ? productCount : serviceCount) > 0 && (
             <p className="cp-other-cart-hint">
               {isService && productCount > 0 && (
                 <>
@@ -199,13 +202,13 @@ export default function CartPanel() {
               >
                 View cart
               </Link>
-              <Link
+              {isOperational(cartType) ? <Link
                 to={`/checkout?type=${isService ? "service" : "product"}`}
                 className="cp-btn-primary"
                 onClick={() => setCartOpen(false)}
               >
                 {isService ? "Book now" : "Checkout"}
-              </Link>
+              </Link> : <span role="status">{blockedMessage(cartType)}</span>}
             </div>
           </div>
         )}

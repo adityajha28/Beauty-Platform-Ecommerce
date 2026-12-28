@@ -128,3 +128,4 @@
   .mbn-icon-wrapper svg { width: 20px; height: 20px; }
   .mbn-label { font-size: 0.6rem; }
 }
+.mbn-soon { position: relative; color: var(--r-d); font: 600 9px/1 var(--sans); white-space: nowrap; }

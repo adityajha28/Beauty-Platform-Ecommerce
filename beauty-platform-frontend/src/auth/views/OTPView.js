@@ -21,6 +21,7 @@ export default function OTPView() {
     userTab,         // 'login' | 'signup'
     setView,
     setUserName,
+    whatsappMarketing, setWhatsappMarketing,
     showToast,
   } = useAuth();
 
@@ -45,7 +46,7 @@ export default function OTPView() {
       timer.start();
       showToast('New OTP sent via WhatsApp 💬');
     } catch {
-      setError('Failed to resend OTP. Please try again.');
+      setError('We could not send a new verification code. Please try again.');
     }
   }, [phone, timer, showToast]);
 
@@ -53,13 +54,14 @@ export default function OTPView() {
   const handleVerify = useCallback(async (otpValue = otp) => {
     const code = otpValue.replace(/\s/g, '');
     if (code.length < 6) {
-      setError('Please enter all 6 digits');
+      setError('Please enter the full 6-digit verification code.');
       return;
     }
     setError('');
     setLoading(true);
     try {
-      const { data } = await authService.verifyOTP(rawPhone(phone), code);
+      const { data } = await authService.verifyOTP(rawPhone(phone), code, userTab === 'signup' && whatsappMarketing);
+      setWhatsappMarketing(false);
 
       const flow =
         sessionStorage.getItem(AUTH_FLOW_KEY) ||
@@ -126,7 +128,7 @@ export default function OTPView() {
     } finally {
       setLoading(false);
     }
-  }, [otp, phone, userTab, userName, timer, showToast, setView, setUserName]);
+  }, [otp, phone, userTab, userName, timer, showToast, setView, setUserName, whatsappMarketing, setWhatsappMarketing]);
 
   /* Auto-submit when all 6 digits entered */
   const handleComplete = useCallback((fullOtp) => {
@@ -143,7 +145,7 @@ export default function OTPView() {
       <BackButton onClick={() => setView('phone')} />
 
       <div className="card-hd">
-        <div className="card-title">Verify <em>OTP</em></div>
+        <div className="card-title">Verify your <em>number</em></div>
         <div className="card-sub">Code sent to {phone}</div>
       </div>
 
@@ -151,9 +153,9 @@ export default function OTPView() {
       <div className="otp-sent-info">
         <div className="otp-wa-ico" aria-hidden="true">💬</div>
         <div className="otp-sent-text">
-          OTP sent to{' '}
+          Your verification code was sent to{' '}
           <span className="otp-sent-num">{phone}</span>{' '}
-          via WhatsApp. Check your messages!
+          via WhatsApp. Please enter it below to continue.
         </div>
       </div>
 

@@ -48,6 +48,7 @@ function authReducer(state, action) {
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const [whatsappMarketing, setWhatsappMarketing] = React.useState(false);
   const [state, dispatch] = useReducer(authReducer, initialState);
 
   const setUserTab  = useCallback((t) => dispatch({ type: 'SET_USER_TAB', payload: t }), []);
@@ -63,6 +64,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       ...state,
+      whatsappMarketing, setWhatsappMarketing,
       setUserTab, setView,
       setPhone, setUserName,
       setLoading, setError, clearError,

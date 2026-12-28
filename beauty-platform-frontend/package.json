@@ -10,7 +10,7 @@
         "@testing-library/jest-dom": "^8.0.0",
         "@testing-library/react": "^16.3.3",
         "@testing-library/user-event": "^14.6.13",
-        "axios": "1.16.1",
+        "axios": "1.23.0",
         "bootstrap": "^5.3.9",
         "date-fns": "4.1.0",
         "framer-motion": "12.36.0",
@@ -25,7 +25,7 @@
         "react-infinite-scroll-component": "6.1.1",
         "react-loading-skeleton": "3.5.0",
         "react-redux": "9.2.0",
-        "react-router-dom": "7.13.1",
+        "react-router-dom": "7.18.8",
         "react-scripts": "5.0.1",
         "recharts": "3.8.0",
         "swiper": "12.1.2",
@@ -36,6 +36,11 @@
         "start": "react-scripts start",
         "build": "react-scripts build",
         "test": "react-scripts test --watchAll=false"
+    },
+    "eslintConfig": {
+        "plugins": [
+            "react-hooks"
+        ]
     },
     "jest": {
         "moduleNameMapper": {
@@ -55,5 +60,20 @@
             "last 1 firefox version",
             "last 1 safari version"
         ]
+    },
+    "devDependencies": {
+        "typescript": "4.9.5",
+        "yaml": "2.9.1"
+    },
+    "engines": {
+        "node": "26.x",
+        "npm": "11.x"
+    },
+    "packageManager": "npm@11.20.0",
+    "overrides": {
+        "websocket-driver": "0.8.3",
+        "express": {
+            "qs": "6.16.3"
+        }
     }
 }

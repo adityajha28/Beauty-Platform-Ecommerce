@@ -888,3 +888,29 @@
     display: none;
   }
 }
+
+
+#hdr { overflow: visible; animation: none; }
+.nav-mobile-signin, .nav-mobile-account { text-decoration: none; }
+.nav-mobile-signin {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 42px; padding: 0 13px; border-radius: 99px;
+  background: #58283e; color: white; font: 650 .85rem var(--sans); white-space: nowrap;
+}
+.nav-mobile-account {
+  position: relative; display: grid; place-items: center; width: 42px; height: 42px;
+  background: #f7eaf0; color: #692e48; border-radius: 50%; border: 1px solid #d8b8c5;
+}
+.nav-mobile-account svg { width: 21px; height: 21px; }
+.nav-mobile-account span { position: absolute; right: 1px; bottom: 1px; width: 10px; height: 10px; border: 2px solid white; background: #37795b; border-radius: 100%; }
+@media (min-width:769px) {
+  #hdr .nav-icon-btn { background: #fffafc; border: 1px solid #e3ced7; border-radius: 50%; color: #572c40; width: 44px; height: 44px; box-shadow: 0 2px 6px #4b22320b; }
+  #hdr .nav-icon-btn:hover, #hdr .nav-icon-btn:focus-visible { color: #812d51; background: #f9e8ef; border-color: #c292a6; }
+  #hdr .nav-end { gap: 10px; }
+}
+@media(max-width:768px) {
+  #hdr .nav-end { gap: 5px; }
+  #hdr .nav-icon-btn { background: transparent; border: 0; }
+}
+@media(max-width:370px) { #hdr .nav-wrap { padding-inline: 8px; } #hdr .nav-end { gap: 2px; } }
+

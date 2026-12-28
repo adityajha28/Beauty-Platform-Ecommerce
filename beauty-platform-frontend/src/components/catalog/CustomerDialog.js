@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import './catalog.css';
 let locks = 0;
 let previousOverflow;
-export default function CustomerDialog({ title, onClose, children, wide = false, footer }) {
+export default function CustomerDialog({ title, onClose, children, wide = false, footer, overlayClassName = '' }) {
   const ref = useRef(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -26,7 +26,7 @@ export default function CustomerDialog({ title, onClose, children, wide = false,
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('keydown', key); if (--locks === 0) document.body.style.overflow = previousOverflow; if (previous?.isConnected) previous.focus(); };
   }, []);
-  return createPortal(<div className="customer-overlay" onClick={(event) => { if (event.target === event.currentTarget) close.current(); }}>
+  return createPortal(<div className={`customer-overlay ${overlayClassName}`} onClick={(event) => { if (event.target === event.currentTarget) close.current(); }}>
     <section className={`customer-dialog${wide ? ' customer-dialog-wide' : ''}`} ref={ref} data-customer-dialog role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <header className="customer-dialog-header"><h2 id={titleId}>{title}</h2><button type="button" aria-label={`Close ${title}`} onClick={onClose}>×</button></header>
       <div className="customer-dialog-content">{children}</div>

@@ -1,3 +1,4 @@
+import { cartSavings } from '../../utils/cartSavings';
 import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Container, Row, Col } from "react-bootstrap";
@@ -10,8 +11,8 @@ function CartItemsList({ items, type, increaseQty, decreaseQty, removeFromCart }
   if (!items.length) {
     return (
       <div className="cart-page-empty">
-        <h3>No items in this cart</h3>
-        <p>Your other cart is saved separately.</p>
+        <h3>Your cart is ready for your favourites</h3>
+        <p>{type === 'service' ? 'Choose a service to get started.' : 'Explore beauty essentials to get started.'}</p>
         <Link to={type === "service" ? "/services" : "/products"} className="btn cart-shop-btn">
           Browse {type === "service" ? "services" : "products"}
         </Link>
@@ -26,9 +27,9 @@ function CartItemsList({ items, type, increaseQty, decreaseQty, removeFromCart }
         <h4>{item.name}</h4>
         <p>₹{item.price}</p>
         <div className="cart-page-qty">
-          <button type="button" onClick={() => decreaseQty(item.id, type)}>−</button>
+          <button type="button" aria-label={`Decrease quantity of ${item.name}`} onClick={() => decreaseQty(item.id, type)}>−</button>
           <span>{item.quantity}</span>
-          <button type="button" onClick={() => increaseQty(item.id, type)}>+</button>
+          <button type="button" aria-label={`Increase quantity of ${item.name}`} onClick={() => increaseQty(item.id, type)}>+</button>
         </div>
       </div>
       <button type="button" className="cart-page-remove" onClick={() => removeFromCart(item.id, type)}>
@@ -43,6 +44,9 @@ export default function Cart() {
   const tabParam = searchParams.get("tab");
   const {
     cartType,
+    operations,
+    isOperational,
+    blockedMessage,
     setCartType,
     productItems,
     serviceItems,
@@ -58,6 +62,8 @@ export default function Cart() {
   const isService = cartType === "service";
   const activeItems = isService ? serviceItems : productItems;
   const activeSubtotal = isService ? serviceSubtotal : productSubtotal;
+
+  const savings = cartSavings(activeItems);
 
   useEffect(() => {
     if (tabParam === "services") setCartType("service");
@@ -76,11 +82,11 @@ export default function Cart() {
       <main className="cart-page">
         <Container fluid="lg">
           <div className="page-head-wrap">
-            <h1>Your carts</h1>
-            <p>Products and services are checked out separately — like Amazon.</p>
+            <h1>{operations.productStoreEnabled ? 'Your carts' : 'Your service cart'}</h1>
+            <p>{operations.productStoreEnabled ? 'Service appointments and product orders have separate checkouts.' : 'Review your services before booking.'}</p>
           </div>
 
-          <div className="cart-page-tabs" role="tablist">
+          {operations.productStoreEnabled && <div className="cart-page-tabs" role="tablist">
             <button
               type="button"
               role="tab"
@@ -99,11 +105,11 @@ export default function Cart() {
             >
               Services {serviceCount > 0 && `(${serviceCount})`}
             </button>
-          </div>
+          </div>}
 
           <Row className="g-4">
             <Col lg={8}>
-              <div className="cart-page-card">
+              <div className="cart-page-card" key={cartType}>
                 <CartItemsList
                   items={activeItems}
                   type={cartType}
@@ -117,6 +123,7 @@ export default function Cart() {
             <Col lg={4}>
               <div className="cart-summary-box">
                 <h3>{isService ? "Booking summary" : "Order summary"}</h3>
+                {savings > 0 && <p className="cart-summary-savings">You save ₹{savings.toLocaleString("en-IN")} on these items</p>}
                 <div className="summary-row">
                   <span>Subtotal</span>
                   <strong>₹{activeSubtotal.toLocaleString()}</strong>
@@ -128,12 +135,13 @@ export default function Cart() {
                       : `${serviceCount} service(s) saved in your service cart.`}
                   </p>
                 )}
-                {activeItems.length > 0 && (
+                {activeItems.length > 0 && !isOperational(cartType) && <p role="status">{blockedMessage(cartType)}</p>}
+                {activeItems.length > 0 && isOperational(cartType) && (
                   <Link
                     to={`/checkout?type=${isService ? "service" : "product"}`}
-                    className="btn cart-checkout-btn w-100"
+                    className="cart-checkout-btn"
                   >
-                    {isService ? "Proceed to book" : "Proceed to checkout"}
+                    {isService ? "Proceed to book" : "Proceed to checkout"} <span aria-hidden="true">→</span>
                   </Link>
                 )}
               </div>

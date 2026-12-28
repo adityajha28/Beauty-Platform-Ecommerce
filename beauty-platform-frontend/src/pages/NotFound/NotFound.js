@@ -40,8 +40,8 @@ export default function NotFound() {
         </h1>
 
         <p style={styles.sub}>
-          The page you're looking for doesn't exist or has been moved.
-          Let's get you back on track.
+          This page may have moved or is no longer available.
+          Return to our home page to explore services and find what you need.
         </p>
 
         {/* CTA buttons */}

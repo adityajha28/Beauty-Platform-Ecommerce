@@ -1,0 +1,30 @@
+.package-settings fieldset { display: grid; gap: 1rem; min-width: 0; }
+.package-settings h2 { margin: 0; font-size: 1.1rem; color: #172237; }
+.package-settings h2:not(:first-child) { margin-top: .6rem; }
+.package-settings p { margin: 0; font-size: .9rem; }
+.package-settings input { accent-color: var(--r); }
+.package-filters, .package-save { display: flex; align-items: center; justify-content: space-between; gap: .9rem; flex-wrap: wrap; }
+.package-filters input[type=search] { flex: 1 1 16rem; min-width: 0; padding: .6rem .8rem; border: 1px solid #d5dce6; border-radius: 10px; }
+.package-tier { display: grid; gap: .75rem; background: #f8fafc; border: 1px solid #e3e8f0; border-radius: 12px; padding: 1rem; }
+.package-tier-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.package-tier-heading label { display: flex; align-items: center; gap: .45rem; cursor: pointer; font-size: .88rem; }
+.package-settings input[type=checkbox] { width: 18px; height: 18px; }
+.package-settings .package-shortage { color: #92400e; }
+.package-choices { max-height: 48vh; overflow: auto; border-radius: 12px; border: 1px solid #e3e8f0; }
+.package-choices table { width: 100%; table-layout: fixed; font-size: .9rem; color: #172237; }
+.package-choices thead { position: sticky; top: 0; background: #f1f5f9; }
+.package-choices thead th:not(:first-child) { width: clamp(74px, 22%, 160px); text-align: center; }
+.package-choices th { padding: .75rem; overflow-wrap: anywhere; font-weight: 600; }
+.package-choices tbody tr { border-top: 1px solid #e3e8f0; }
+.package-choices tbody tr:hover { background: #f8fafc; }
+.package-choices td:has(:checked) { background: var(--r-xl); }
+.package-choices td label { display: grid; place-items: center; min-height: 44px; cursor: pointer; }
+.package-choices small { font-weight: 400; }
+.package-settings small { display: block; color: #526176; }
+.package-save button { margin-left: auto; }
+@media (max-width: 480px) {
+  .package-choices th { padding: .65rem .3rem; font-size: .8rem; }
+  .package-settings.admin-card { padding: .8rem; }
+  .package-save button { width: 100%; }
+}
+.package-save { padding-top: 1rem; border-top: 1px solid #e8ecf1; }

@@ -5,6 +5,7 @@ import API from '../../services/api';
 import useSession from '../../auth/hooks/useSession';
 
 jest.mock('../../services/api', () => ({ get: jest.fn() }));
+jest.mock('../services/adminApi', () => ({ listNotifications: async () => ({ unreadCount: 3 }) }));
 jest.mock('../../auth/hooks/useSession', () => jest.fn());
 beforeEach(() => { jest.clearAllMocks(); useSession.mockReturnValue({ token: 'admin-one' }); });
 const view = () => <MemoryRouter initialEntries={['/admin/dashboard']}><AdminTopbar /></MemoryRouter>;
@@ -15,6 +16,7 @@ test('shows the signed-in admin name, email and initials', async () => {
   expect(await screen.findByText('aditya@example.com')).toBeInTheDocument();
   expect(screen.getByText('Aditya Jha')).toBeInTheDocument();
   expect(screen.getByText('AJ')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Notifications, 3 unread' })).toBeVisible();
   expect(API.get).toHaveBeenCalledWith('/admin/me', expect.objectContaining({ authRole: 'admin' }));
 });
 

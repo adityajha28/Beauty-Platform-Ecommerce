@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { getHeroSlides } from '../../services/cmsService';
 import HeroOfferCarousel from './HeroOfferCarousel';
 import useOperationsStatus from '../../hooks/useOperationsStatus';
-import { DEFAULT_HERO_IMAGE, heroImagesFromSlides } from '../../constants/hero';
+import { isProductContent } from '../../utils/productStore';
+import { HOME_PHOTOS, heroImagesFromSlides } from '../../constants/hero';
 import './Hero.css';
 
 const SearchIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>;
@@ -15,20 +16,34 @@ export default function Hero() {
   const navigate = useNavigate();
   const ops = useOperationsStatus();
   const reducedMotion = useReducedMotion();
-  const [images, setImages] = useState([DEFAULT_HERO_IMAGE]);
+  const [images, setImages] = useState(HOME_PHOTOS);
   const [imageIndex, setImageIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   const [query, setQuery] = useState('');
   const bookingsPaused = ops.servicesOpen === false;
 
   useEffect(() => {
     let active = true;
-    getHeroSlides().then((slides) => { if (active) setImages(heroImagesFromSlides(slides)); }).catch(() => {});
+    getHeroSlides().then((slides) => { if (active) setImages(heroImagesFromSlides(slides.filter(s => ops.productStoreEnabled || !isProductContent(s)))); }).catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [ops.productStoreEnabled]);
 
-  const image = images[imageIndex] || images[0];
+  const current = imageIndex % (images.length || 1);
+  const image = images[current];
+  useEffect(() => {
+    if (paused || reducedMotion || images.length < 2) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setImageIndex(index => (index + 1) % images.length);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [paused, reducedMotion, images.length]);
+
   const onImageError = () => {
-    if (image !== DEFAULT_HERO_IMAGE) { setImages([DEFAULT_HERO_IMAGE]); setImageIndex(0); }
+    setImages(all => {
+      const remaining = all.filter(src => src !== image);
+      return remaining.length || HOME_PHOTOS.includes(image) ? remaining : HOME_PHOTOS;
+    });
+    setImageIndex(0);
   };
   const search = (event) => {
     event.preventDefault();
@@ -41,11 +56,10 @@ export default function Hero() {
 
   return <div className="home-hero">
     <section className="sh-hero" aria-labelledby="home-hero-title">
-      <h1 id="home-hero-title" className="sh-sr-only">Oraya Beauty — salon services at home in Nagpur</h1>
       <div className="sh-scene">
       <div className="sh-backdrop" aria-hidden="true">
-        <img className="sh-blurred-sides" src={image} alt="" />
-        <img className="sh-portrait" src={image} alt="" width="1024" height="1536" fetchPriority="high" onError={onImageError} />
+
+        {image && <img key={image} className="sh-portrait" src={image} alt="" width="1024" height="1536" fetchPriority="high" onError={onImageError} />}
       </div>
 
       <div className="sh-search-area">
@@ -54,18 +68,19 @@ export default function Hero() {
           <input type="search" aria-label="Search services" placeholder="Search makeup, hair, spa..." value={query} onChange={(event) => setQuery(event.target.value)} />
           <button type="submit" className="sh-search-submit" aria-label="Search services now"><ArrowIcon /></button>
         </form>
-        <div className="sh-location"><PinIcon /><span>At your doorstep in <strong>Nagpur</strong></span></div>
       </div>
 
       <div className="sh-bottom">
-        {images.length > 1 && <div className="sh-photo-dots" aria-label="Hero photos">{images.map((src, index) => <button key={src} type="button" aria-label={`Show photo ${index + 1}`} aria-pressed={index === imageIndex} onClick={() => setImageIndex(index)} />)}</div>}
+        <div className="sh-location"><PinIcon /><span>At your doorstep in <strong>Nagpur</strong></span></div>
+        <h1 id="home-hero-title">Your salon, <em>at home.</em></h1>
+        {images.length > 1 && <div className="sh-photo-dots" aria-label="Hero photos">{images.map((src, index) => <button key={src} type="button" aria-label={`Show photo ${index + 1}`} aria-pressed={index === current} onClick={() => { setImageIndex(index); setPaused(true); }} />)}{!reducedMotion && <button type="button" className="sh-playback" aria-label={paused ? "Play slideshow" : "Pause slideshow"} onClick={() => setPaused(value => !value)}>{paused ? "▶" : "Ⅱ"}</button>}</div>}
         <motion.div className="sh-actions" initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.1 }}>
           <motion.button type="button" className="sh-btn sh-btn-book" {...(bookingsPaused ? {} : buttonMotion)} disabled={bookingsPaused} title={bookingsPaused ? ops.serviceMessage : 'Choose a service to book'} onClick={() => navigate('/services')}>
-            <span>{bookingsPaused ? 'Bookings paused' : 'Book Now'}</span><ArrowIcon />
+            <span>{bookingsPaused ? 'Bookings paused' : 'Book a service'}</span><ArrowIcon />
           </motion.button>
-          <motion.button type="button" className="sh-btn sh-btn-explore" {...buttonMotion} onClick={() => navigate('/services')}>
-            <span>Explore Services</span><ArrowIcon />
-          </motion.button>
+          {ops.productStoreEnabled && <motion.button type="button" className="sh-btn sh-btn-explore" {...buttonMotion} onClick={() => navigate('/products')}>
+            <span>Shop beauty</span><ArrowIcon />
+          </motion.button>}
         </motion.div>
       </div>
       </div>

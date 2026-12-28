@@ -7,7 +7,7 @@ export default function CategoryCard({ category }) {
   if (!category) return null;
 
   return (
-    <Link to={`/services?category=${encodeURIComponent(category.name)}`} className="cat-card-link">
+    <Link to={`/services?category=${encodeURIComponent(category.slug || category.name)}`} className="cat-card-link">
       <motion.div 
         className="cat-card"
         whileHover={{ y: -4, scale: 1.02 }}

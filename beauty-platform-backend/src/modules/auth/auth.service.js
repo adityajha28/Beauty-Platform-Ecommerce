@@ -17,12 +17,15 @@ const { generateAccessToken, generateRefreshToken } = require('../../utils/jwt')
 const { generateOtpCode, hashOtp, verifyOtpHash, otpExpiresAtMs } = require('../../utils/otp');
 const { sendOtpViaWhatsApp } = require('../../services/whatsapp.service');
 const AppError = require('../../utils/appError');
+const { createCustomer } = require('../users/users.repository');
+const { getCustomerById } = require('../users/users.service');
 
 const RESEND_COOLDOWN_MS = 30 * 1000;
 
 function mapUser(item) {
   return {
     userId: item.userId.S,
+    customerReference: item.customerReference?.S,
     phone: item.phone.S,
     name: item.name?.S || '',
     email: item.email?.S || '',
@@ -148,13 +151,15 @@ exports.sendOtpService = async (phone, mode) => {
   await sendOtpViaWhatsApp(phone, otp);
 
   const now = new Date().toISOString();
+  const expiresAt = otpExpiresAtMs();
   await client.send(
     new PutItemCommand({
       TableName: TABLES.OTPS,
       Item: {
         phone: { S: phone },
         otpHash: { S: hashOtp(otp, phone) },
-        expiresAt: { N: String(otpExpiresAtMs()) },
+        expiresAt: { N: String(expiresAt) },
+        ttl: { N: String(Math.floor(expiresAt / 1000)) },
         attempts: { N: '0' },
         mode: { S: mode || 'any' },
         createdAt: { S: now },
@@ -165,7 +170,7 @@ exports.sendOtpService = async (phone, mode) => {
   return { message: 'OTP sent successfully' };
 };
 
-exports.verifyOtpService = async (phone, otpCode) => {
+exports.verifyOtpService = async (phone, otpCode, marketing = false) => {
   const record = await client.send(
     new GetItemCommand({
       TableName: TABLES.OTPS,
@@ -223,8 +228,9 @@ exports.verifyOtpService = async (phone, otpCode) => {
   );
 
   const storedMode = record.Item.mode?.S;
-  let userItem = await findUserByPhone(phone);
-  let isNewUser = false;
+  const userItem = await findUserByPhone(phone);
+  const isNewUser = !userItem;
+  let user;
 
   if (!userItem) {
     if (storedMode === 'login') {
@@ -233,32 +239,19 @@ exports.verifyOtpService = async (phone, otpCode) => {
 
     const userId = uuidv4();
     const now = new Date().toISOString();
-    await client.send(
-      new PutItemCommand({
-        TableName: TABLES.USERS,
-        Item: {
-          userId: { S: userId },
-          phone: { S: phone },
-          role: { S: 'customer' },
-          name: { S: '' },
-          email: { S: '' },
-          createdAt: { S: now },
-          updatedAt: { S: now },
-        },
-      })
-    );
-    userItem = {
-      userId: { S: userId },
-      phone: { S: phone },
-      role: { S: 'customer' },
-      name: { S: '' },
-      email: { S: '' },
-    };
-    isNewUser = true;
+    user = await createCustomer({
+      userId, phone, role: 'customer', name: '', email: '', createdAt: now, updatedAt: now,
+      ...(marketing && storedMode === 'signup' ? {
+        whatsappMarketing: require('../whatsapp/preferences').preference(phone, true, 'signup'),
+      } : {}),
+    });
+  } else {
+    user = mapUser(userItem);
+    if (!user.customerReference) user.customerReference = (await getCustomerById(user.userId))?.customerReference;
   }
 
   const { accessToken, refreshToken, payload } = issueTokens(
-    userItem.userId.S,
+    user.userId,
     'customer',
     'customer'
   );
@@ -269,7 +262,7 @@ exports.verifyOtpService = async (phone, otpCode) => {
     accessToken,
     refreshToken,
     isNewUser,
-    user: mapUser(userItem),
+    user,
   };
 };
 

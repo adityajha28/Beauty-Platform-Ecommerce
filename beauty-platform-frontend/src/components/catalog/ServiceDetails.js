@@ -1,11 +1,5 @@
-import CustomerDialog from './CustomerDialog';
-import CatalogImage from './CatalogImage';
-import { ItemReviews, RatingSummary, ReviewButton } from '../reviews/ReviewExperience';
-import NotifyButton from '../availability/NotifyButton';
-import { isUnavailable } from '../../utils/availability';
-export default function ServiceDetails({ service, onClose, onAdd, paused }) {
-  return <CustomerDialog title={service.name} onClose={onClose} wide footer={isUnavailable(service) ? <NotifyButton type="service" item={service} /> : <><strong>₹{Number(service.price).toLocaleString('en-IN')}</strong><button type="button" className="catalog-primary" disabled={paused} onClick={() => onAdd(service)}>{paused ? 'Bookings paused' : 'Add to cart'}</button></>}>
-    <div className="catalog-detail-grid"><CatalogImage className="catalog-detail-image" src={service.image} alt={service.name} /><div className="catalog-dialog-body"><span className="catalog-eyebrow">{service.category || 'At-home beauty'}</span><h3>{service.name}</h3><RatingSummary type="service" id={service.id} /><p className="catalog-detail-price">₹{Number(service.price).toLocaleString('en-IN')} <small>{service.duration || 'Duration confirmed when booking'}</small></p><p>{service.description || 'Contact us before booking if you have any questions about this service.'}</p><div className="catalog-actions"><ReviewButton type="service" item={service} /><button type="button" className="catalog-secondary" onClick={() => { document.getElementById('service-customer-reviews')?.scrollIntoView?.({ behavior: 'smooth' }); }}>Read reviews</button></div></div></div>
-    <div className="catalog-dialog-body catalog-detail-sections">{[['About this service', service.details], ["What's included", service.included], ['Before your appointment', service.preparation]].filter(([, text]) => text).map(([title, text]) => <section key={title}><h3>{title}</h3><p>{Array.isArray(text) ? text.join('\n') : text}</p></section>)}<section><h3>Plan your appointment</h3><p>Choose your saved address and an available time slot at checkout. Review the final price and any eligible offer before confirming.</p></section><div id="service-customer-reviews"><ItemReviews type="service" item={service} /></div></div>
-  </CustomerDialog>;
+import ItemDetails from './ItemDetails';
+
+export default function ServiceDetails({ service, onAdd, ...props }) {
+  return <ItemDetails {...props} item={service} type="service" onAdd={() => onAdd(service)} />;
 }

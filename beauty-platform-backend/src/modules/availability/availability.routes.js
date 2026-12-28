@@ -14,6 +14,7 @@ async function itemFor(type, id) {
 router.use(verifyToken, customerOnly);
 router.post('/subscribe', asyncRoute(async (req, res) => {
   const { type, itemId } = req.body;
+  if (type === 'product') await require('../products/productStore').requireStore();
   const item = await itemFor(type, itemId);
   if (available(item, type)) throw new AppError('This item is already available', 409);
   await store.put(TABLES.CONTENT_ITEMS, { collection: `availability:${req.user.userId}`, id: `${type}:${itemId}`, type, itemId, name: item.name, acknowledged: false, createdAt: new Date().toISOString() });
@@ -22,7 +23,8 @@ router.post('/subscribe', asyncRoute(async (req, res) => {
 router.get('/notifications', asyncRoute(async (req, res) => {
   const subscriptions = await store.list(TABLES.CONTENT_ITEMS, { KeyConditionExpression: '#collection = :collection', ExpressionAttributeNames: { '#collection': 'collection' }, ExpressionAttributeValues: { ':collection': `availability:${req.user.userId}` } });
   const notifications = [];
-  for (const entry of subscriptions.filter((entry) => !entry.acknowledged)) {
+  const pending = await require('../products/productStore').publicItems(subscriptions.filter(entry => !entry.acknowledged));
+  for (const entry of pending) {
     const item = await store.get(entry.type === 'product' ? TABLES.PRODUCTS : TABLES.SERVICES, { id: entry.itemId });
     if (item && available(item, entry.type)) notifications.push({ id: entry.id, name: item.name, type: entry.type, itemId: entry.itemId });
   }

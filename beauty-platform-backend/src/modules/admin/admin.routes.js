@@ -44,6 +44,17 @@ router.post('/products', adminAuth, productsController.adminSaveProduct);
 router.delete('/products/:id', adminAuth, productsController.adminDeleteProduct);
 
 /* Marketing content */
+const campaigns = require('../whatsapp/campaigns');
+router.get('/whatsapp/campaigns/:id', adminAuth, asyncRoute(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json(await campaigns.status(req.params.id));
+}));
+router.get('/whatsapp/:kind/:id/preview', adminAuth, asyncRoute(async (req, res) => {
+  const { summary } = await campaigns.preview(req.params.kind, req.params.id);
+  res.set('Cache-Control', 'no-store').json(summary);
+}));
+router.post('/whatsapp/:kind/:id/send', adminAuth, asyncRoute(async (req, res) => {
+  res.status(202).json(await campaigns.launch(req.params.kind, req.params.id, req.body.version, req.user.userId));
+}));
 router.get('/offers', adminAuth, contentController.adminList(COLLECTIONS.offers));
 router.post('/offers', adminAuth, contentController.adminSave(COLLECTIONS.offers));
 router.delete('/offers/:id', adminAuth, contentController.adminDelete(COLLECTIONS.offers));
@@ -66,6 +77,28 @@ router.put('/operations', adminAuth, servicesController.adminUpdateOperations);
 
 /* Bookings */
 router.get('/bookings', adminAuth, bookingsController.adminListBookings);
+router.post('/bookings/:id/compensation', adminAuth, asyncRoute(async (req, res) => {
+  const booking = await require('../bookings/bookings.repository').getById(req.params.id);
+  if (!booking) return res.status(404).json({ message: 'Booking not found' });
+  const { updateCompensation } = require('../bookings/bookingCompensation');
+  const updated = await updateCompensation(booking, req.user.userId, req.body || {});
+  res.set('Cache-Control', 'no-store').json({ booking: updated });
+}));
+router.post('/bookings/:id/manual-refund', adminAuth, asyncRoute(async (req, res) => {
+  const booking = await require('../bookings/bookings.repository').getById(req.params.id);
+  if (!booking) return res.status(404).json({ message: 'Booking not found' });
+  res.json({ booking: await require('../bookings/bookingRefunds').recordManualRefund(booking, req.body.paymentId, req.body.reference, req.user.userId) });
+}));
+router.post('/bookings/:id/reschedule', adminAuth, asyncRoute(async (req, res) => {
+  const booking = await require('../bookings/bookings.repository').getById(req.params.id);
+  if (!booking) return res.status(404).json({ message: 'Booking not found' });
+  res.json({ booking: await require('../bookings/bookingLifecycle').reschedule(booking, req.body, req.user.userId) });
+}));
+router.post(['/bookings/:id/cash-received', '/bookings/:id/cash-start'], adminAuth, asyncRoute(async (req, res) => {
+  const booking = await require('../bookings/bookings.repository').getById(req.params.id);
+  if (!booking) return res.status(404).json({ message: 'Booking not found' });
+  res.json({ booking: await require('../bookings/bookingLifecycle').recordCash(booking, req.user.userId, req.path.endsWith('/cash-start')) });
+}));
 router.patch('/bookings/:id/status', adminAuth, bookingsController.adminUpdateStatus);
 router.get('/booking-slots', adminAuth, bookingsController.adminGetBookingSlots);
 router.put('/booking-slots', adminAuth, bookingsController.adminSetBookingSlots);

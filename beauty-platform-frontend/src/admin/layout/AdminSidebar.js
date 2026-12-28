@@ -17,9 +17,9 @@ const LINKS = [
   { to: "/admin/footer", label: "Footer", icon: "☷" },
 ];
 
-export default function AdminSidebar({ open = false, onNavigate }) {
+export default function AdminSidebar({ open = false, onNavigate, drawer }) {
   return (
-    <aside className={`admin-sidebar${open ? " open" : ""}`} aria-label="Admin navigation">
+    <aside id="admin-navigation" ref={drawer} inert={!open} role={open ? "dialog" : undefined} aria-modal={open || undefined} className={`admin-sidebar${open ? " open" : ""}`} aria-label="Admin navigation">
       <div className="admin-sidebar-head">
         <div className="admin-sidebar-brand-wrap">
           <BrandLogo to="/" size="sm" onClick={onNavigate} />

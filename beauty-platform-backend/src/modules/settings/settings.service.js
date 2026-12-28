@@ -11,6 +11,26 @@ const save = async (settingKey, value) => {
   await store.put(TABLES.PLATFORM_SETTINGS, { settingKey, value, updatedAt: new Date().toISOString() });
   return value;
 };
+const bookingChargeKey = 'bookingConvenienceChargePaise';
+const getBookingCharge = () => get(bookingChargeKey, 0);
+
+function saveBookingCharge(amountPaise) {
+  if (!Number.isSafeInteger(amountPaise) || amountPaise < 0 || !Number.isSafeInteger(amountPaise * 100)) {
+    throw new AppError('Enter a non-negative convenience charge in whole paise.', 400);
+  }
+  return save(bookingChargeKey, amountPaise);
+}
+
+// A missing setting and an explicit zero both mean free travel.
+function bookingChargeGuard(amountPaise) {
+  return {
+    TableName: TABLES.PLATFORM_SETTINGS,
+    Key: { settingKey: bookingChargeKey },
+    ConditionExpression: amountPaise === 0 ? 'attribute_not_exists(settingKey) OR #value = :fee' : '#value = :fee',
+    ExpressionAttributeNames: { '#value': 'value' },
+    ExpressionAttributeValues: { ':fee': amountPaise },
+  };
+}
 function safeUrl(value, social = false) {
   if (typeof value !== 'string' || value.length > 1000 || /[\s\\\u0000-\u001f\u007f]/.test(value)) return false;
   if (!social && (/^\/(?!\/)/.test(value) || /^mailto:[^@\s:]+@[^@\s:]+\.[^@\s:]+$/i.test(value) || /^tel:\+?[0-9()-]{7,25}$/i.test(value))) return true;
@@ -60,4 +80,5 @@ function offersFrom(value) {
   }]));
 }
 module.exports = { get, save, safeUrl, validateFooter, validateOffers,
+  getBookingCharge, saveBookingCharge, bookingChargeGuard,
   offersFrom, getFooter: () => get('footer', defaults), getOffers: async () => offersFrom(await get('firstUserOffers', offerDefaults)) };

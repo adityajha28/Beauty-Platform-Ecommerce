@@ -1,3 +1,4 @@
+import { displayDate } from '../utils/displayDate';
 import { useState, useEffect, useCallback } from "react";
 import { listAdminTeam, createAdminUser } from "../services/adminApi";
 
@@ -138,7 +139,7 @@ export default function AdminTeamPanel() {
               <tr key={a.adminId}>
                 <td>{a.name}</td>
                 <td>{a.email}</td>
-                <td>{a.createdAt ? new Date(a.createdAt).toLocaleDateString() : "—"}</td>
+                <td>{displayDate(a.createdAt)}</td>
               </tr>
             ))}
           </tbody>

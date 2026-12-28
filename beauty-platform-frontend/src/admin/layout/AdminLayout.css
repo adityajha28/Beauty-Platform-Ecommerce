@@ -6,7 +6,7 @@
 }
 
 .admin-sidebar-backdrop {
-  display: none;
+  visibility: hidden;
   position: fixed;
   inset: 0;
   z-index: 90;
@@ -21,6 +21,7 @@
 }
 
 .admin-sidebar-backdrop.visible {
+  visibility: visible;
   opacity: 1;
   pointer-events: auto;
 }
@@ -39,13 +40,6 @@
   padding: 1.25rem clamp(1rem, 3vw, 1.75rem) 2rem;
   width: 100%;
   max-width: 100%;
-}
-
-/* Tablet & mobile: drawer sidebar */
-@media (max-width: 1023px) {
-  .admin-sidebar-backdrop {
-    display: block;
-  }
 }
 
 @media (max-width: 640px) {

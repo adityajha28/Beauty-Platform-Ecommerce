@@ -2,6 +2,26 @@ const { ScanCommand, GetCommand, PutCommand, DeleteCommand, QueryCommand } = req
 const docClient = require('../../config/dynamoDoc');
 const TABLES = require('../../database/tables');
 const { toSlug } = require('../../utils/slug');
+const AppError = require('../../utils/appError');
+
+async function savePackageSettings(settingKey, value, expectedRevision) {
+  const next = { ...value, revision: expectedRevision + 1 };
+  try {
+    await docClient.send(new PutCommand({
+      TableName: TABLES.PLATFORM_SETTINGS,
+      Item: { settingKey, value: next, updatedAt: new Date().toISOString() },
+      ConditionExpression: expectedRevision === 0
+        ? 'attribute_not_exists(#value.#revision)'
+        : '#value.#revision = :expected',
+      ExpressionAttributeNames: { '#value': 'value', '#revision': 'revision' },
+      ExpressionAttributeValues: expectedRevision ? { ':expected': expectedRevision } : undefined,
+    }));
+    return next;
+  } catch (err) {
+    if (err.name !== 'ConditionalCheckFailedException') throw err;
+    throw new AppError('Package settings changed in another session. Reopen the tab and review the latest settings.', 409);
+  }
+}
 
 async function listCategories({ activeOnly = false } = {}) {
   let items = await require('../../database/store').list(TABLES.SERVICE_CATEGORIES);
@@ -12,7 +32,7 @@ async function listCategories({ activeOnly = false } = {}) {
 
 async function getCategoryById(id) {
   const result = await docClient.send(
-    new GetCommand({ TableName: TABLES.SERVICE_CATEGORIES, Key: { id } })
+    new GetCommand({ TableName: TABLES.SERVICE_CATEGORIES, Key: { id }, ConsistentRead: true })
   );
   return result.Item || null;
 }
@@ -96,6 +116,7 @@ async function getOperations() {
     new GetCommand({
       TableName: TABLES.PLATFORM_SETTINGS,
       Key: { settingKey: 'operations' },
+      ConsistentRead: true,
     })
   );
   return result.Item?.value || null;
@@ -106,6 +127,8 @@ async function setOperations(value) {
     settingKey: 'operations',
     value: {
       servicesOpen: value.servicesOpen !== false,
+      productStoreEnabled: value.productStoreEnabled === true,
+      revision: (value.revision ?? 0) + 1,
       productsOpen: value.productsOpen !== false,
       serviceMessage:
         value.serviceMessage ||
@@ -118,13 +141,22 @@ async function setOperations(value) {
     },
     updatedAt: new Date().toISOString(),
   };
-  await docClient.send(
-    new PutCommand({ TableName: TABLES.PLATFORM_SETTINGS, Item: record })
-  );
+  try {
+    await docClient.send(new PutCommand({
+      TableName: TABLES.PLATFORM_SETTINGS, Item: record,
+      ConditionExpression: value.revision ? '#v.#r = :revision' : 'attribute_not_exists(#v.#r)',
+      ExpressionAttributeNames: { '#v': 'value', '#r': 'revision' },
+      ExpressionAttributeValues: value.revision ? { ':revision': value.revision } : undefined,
+    }));
+  } catch (err) {
+    if (err.name !== 'ConditionalCheckFailedException') throw err;
+    throw new AppError('Operations changed in another session. Reload before saving.', 409);
+  }
   return record.value;
 }
 
 module.exports = {
+  savePackageSettings,
   listCategories,
   getCategoryById,
   findCategoryBySlugOrName,

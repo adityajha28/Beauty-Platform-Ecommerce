@@ -52,8 +52,7 @@ exports.popular = async (req, res, next) => {
 
 exports.listPackages = async (req, res, next) => {
   try {
-    const items = await servicesService.getPackages();
-    res.json({ items, customPackage: servicesService.customPackage });
+    res.json(await servicesService.getPackages());
   } catch (err) {
     next(err);
   }
@@ -62,7 +61,7 @@ exports.listPackages = async (req, res, next) => {
 exports.getOperations = async (req, res, next) => {
   try {
     const operations = await servicesService.getOperations();
-    res.json({ operations });
+    res.set('Cache-Control', 'no-store').json({ operations });
   } catch (err) {
     next(err);
   }
@@ -127,7 +126,7 @@ exports.adminDeleteService = async (req, res, next) => {
 exports.adminGetOperations = async (req, res, next) => {
   try {
     const operations = await servicesService.adminGetOperations();
-    res.json({ operations });
+    res.set('Cache-Control', 'no-store').json({ operations });
   } catch (err) {
     next(err);
   }

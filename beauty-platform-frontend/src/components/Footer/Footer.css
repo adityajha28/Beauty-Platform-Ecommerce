@@ -1,5 +1,10 @@
 /* src/components/Footer/Footer.css */
 
+/* The admin preview can be narrower than the browser window. */
+.footer-viewport {
+  container: storefront-footer / inline-size;
+}
+
 .lux-footer {
   overflow-wrap: anywhere;
   background-color: var(--dark, #150810);
@@ -328,14 +333,14 @@
   color: rgba(255, 255, 255, 0.2);
 }
 
-@media (max-width: 1024px) {
+@container storefront-footer (max-width: 1024px) {
   .lux-footer-container {
     grid-template-columns: 1fr 1fr;
     gap: 3rem;
   }
 }
 
-@media (max-width: 768px) {
+@container storefront-footer (max-width: 768px) {
   .lux-footer {
     padding: 3rem 5% 1rem;
     padding-bottom: calc(90px + env(safe-area-inset-bottom));

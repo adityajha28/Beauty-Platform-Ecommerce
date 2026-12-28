@@ -1,0 +1,39 @@
+.users-page { color: #233047; overflow-wrap: anywhere; container-type: inline-size; }
+.users-page .admin-page-header { align-items: center; }
+.users-page .admin-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.users-page .admin-address { min-width: 0; max-width: none; }
+.users-page .admin-detail-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); }
+.users-back { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; margin-bottom: .6rem; color: #704052; font-weight: 650; text-decoration: none; }
+.users-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: 1.2rem; }
+.users-tools label { display: grid; gap: .4rem; width: min(100%, 26rem); font-weight: 650; font-size: .86rem; }
+.users-tools label span { display: flex; align-items: center; gap: .6rem; padding: 0 .75rem; border: 1px solid #bbc5d2; border-radius: .7rem; }
+.users-tools label span:focus-within { outline: 2px solid #853951; outline-offset: 2px; }
+.users-tools input { flex: 1; min-width: 0; border: 0; outline: 0; min-height: 44px; color: inherit; font: inherit; font-weight: 400; }
+.users-grid { display: grid; grid-template-columns: 1fr 1fr 1.4fr 1fr; gap: 1rem; padding: 1rem 2.75rem 1rem 1.2rem; }
+.users-head { padding-block: .7rem; font-size: .78rem; font-weight: 700; background: #f7f8fa; color: #556577; }
+.users-row { position: relative; border-top: 1px solid #e6eaf0; font-size: .88rem; line-height: 1.5; }
+.users-row:hover, .users-row:focus-within { background: #fff7fa; }
+.users-row small, .users-tools small { display: block; margin-top: .3rem; color: #556577; font-size: .8rem; }
+.users-profile { color: inherit; text-decoration: none; }
+.users-profile strong { display: block; font-size: .97rem; }
+.users-id { display: inline-block; margin-top: .3rem; border-radius: .35rem; background: #faedf2; padding: .18rem .42rem; color: #803551; font: 600 .85rem/1.45 monospace; letter-spacing: .035em; }
+.users-profile svg { position: absolute; right: 1rem; top: calc(50% - .6rem); font-size: 1.2rem; color: #803551; }
+/* Stretch the profile link across the row while keeping phone and map links usable. */
+.users-profile::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.users-profile:focus-visible::after { outline: 2px solid #853951; outline-offset: -3px; }
+.users-row a:not(.users-profile) { position: relative; z-index: 2; }
+.users-addresses { margin-top: 1rem; }
+.users-addresses h3 { margin: 0 0 .7rem; font-size: 1rem; }
+.users-addresses p:last-child { margin-bottom: 0; line-height: 1.7; }
+@container (max-width: 800px) {
+  .users-head { display: none; }
+  .users-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .users-profile svg { top: 1.25rem; }
+}
+@container (max-width: 520px) {
+  .users-row { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+  .users-page .admin-stat-grid { gap: .4rem; }
+  .users-page .admin-stat { padding: .65rem .45rem; }
+  .users-tools { padding: .9rem; }
+  .users-tools input { font-size: 1rem; }
+}

@@ -9,7 +9,15 @@
   overflow: hidden;
   background: #e6d6c7;
 }
-.sh-scene { position: relative; isolation: isolate; flex: 1; min-height: 0; overflow: hidden; }
+.sh-scene {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  overflow: hidden;
+}
 .sh-sr-only {
   position: absolute;
   width: 1px;
@@ -44,11 +52,7 @@
   opacity: 1;
 }
 .sh-search-area {
-  position: absolute;
-  top: clamp(16px, 3vh, 28px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(560px, calc(100% - 32px));
+  margin-top: clamp(16px, 3vh, 28px);
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 .sh-search {
@@ -94,21 +98,22 @@
 .sh-search-submit svg { width: 20px; height: 20px; }
 .sh-location {
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 5px;
-  margin-top: 10px;
-  color: #554236;
-  font-size: 12px;
+  gap: .45rem;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-bottom: clamp(10px, 1vw, 16px);
+  padding: .45rem .9rem .45rem .7rem;
+  border: 1px solid #eac5cb;
+  border-radius: 2rem;
+  background: #fff5f0;
+  box-shadow: 0 3px 14px rgb(42 13 27 / 22%);
+  color: #452034;
+  font: 600 clamp(.875rem, 1.1vw, 1rem)/1.35 var(--sans, sans-serif);
 }
-.sh-location svg { width: 15px; height: 15px; flex-shrink: 0; }
-.sh-bottom {
-  position: absolute;
-  left: 50%;
-  bottom: clamp(10px, 2vh, 20px);
-  transform: translateX(-50%);
-  width: min(370px, calc(100% - 32px));
-}
+.sh-location svg { width: 1.2em; height: 1.2em; flex-shrink: 0; color: #982345; stroke-width: 2.2; }
+.sh-location strong { color: #982345; font-weight: 800; }
 .sh-actions { display: flex; align-items: stretch; justify-content: center; gap: 10px; }
 .sh-btn {
   position: relative;
@@ -146,11 +151,10 @@
     --sh-bottom-space: calc(65px + env(safe-area-inset-bottom, 0px));
     height: min(calc(150vw + 124px), calc(100svh - var(--nav-h, 60px) - var(--sh-bottom-space)));
   }
-  .sh-search-area { top: 16px; }
+  .sh-search-area { margin-top: 16px; }
 }
 @media (max-height: 650px) {
-  .sh-search-area { top: 10px; }
-  .sh-location { margin-top: 5px; }
+  .sh-search-area { margin-top: 10px; }
   .sh-photo-dots { margin-bottom: 0; }
   .sh-photo-dots button { height: 24px; padding-block: 9px; }
 }
@@ -166,3 +170,31 @@
   }
   @keyframes sh-button-sheen { 0%, 70% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
 }
+
+
+.home-hero { max-width: 1320px; margin-inline: auto; padding: clamp(8px,2vw,24px); }
+.sh-hero { background: #532b3c; border-radius: clamp(18px,3vw,32px); height: auto; }
+.sh-scene { flex: none; min-height: clamp(370px,39vw,535px); }
+.sh-backdrop { background: #744a5c; }
+.sh-backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg,#321726ee 0%,#402032bb 30%,transparent 76%); }
+.sh-backdrop .sh-portrait { inset: 0; width: 100%; height: 100%; transform: none; object-fit: cover; object-position: 60% 38%; mask-image: none; }
+.sh-search-area,.sh-bottom { margin-left: clamp(20px,5vw,70px); width: min(440px,calc(100% - 40px)); }
+.sh-bottom { margin-bottom: clamp(20px,4vw,55px); }
+.sh-bottom h1 { margin: 0 0 14px; color: white; font: 500 clamp(2.6rem,5vw,4.7rem)/.99 var(--serif); letter-spacing: -.035em; }
+.sh-bottom h1 em { display: block; color: #ffe1d8; }
+.sh-actions { justify-content: start; }
+.sh-btn { flex: 0 1 auto; padding-inline: 20px; }
+.sh-btn-book { background: white; color: #4b2636; }
+.sh-btn-explore { color: white; border-color: #ffffff82; background: #442635ae; }
+.sh-photo-dots { justify-content: start; align-items: center; gap: 4px; }
+.sh-photo-dots button::after { background: #ffffff85; }
+.sh-photo-dots button[aria-pressed=true]::after { background: white; }
+.sh-photo-dots button.sh-playback { padding: 0; width: 32px; height: 32px; border-radius: 50%; background: #382031cc; color: #fff; }
+.sh-playback::after { display: none !important; }
+@media(max-width:768px) {
+  .sh-scene { min-height: clamp(365px,100vw,450px); }
+  .sh-backdrop::after { background: linear-gradient(0deg,#301524e8,transparent 75%); }
+  .sh-backdrop .sh-portrait { object-position: 62% 35%; }
+  .sh-bottom h1 em { display: inline; }
+}
+@media(prefers-reduced-motion:no-preference) { .sh-backdrop img { animation: hero-photo-in .6s ease-out; } @keyframes hero-photo-in { from { opacity:.5; } to { opacity:1; } } }

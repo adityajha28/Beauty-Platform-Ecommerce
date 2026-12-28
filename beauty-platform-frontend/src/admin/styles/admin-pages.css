@@ -336,52 +336,6 @@
   min-width: 120px;
 }
 
-/* Notifications */
-.admin-notif-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.admin-notif-item {
-  padding: 0.85rem 1rem;
-  border-radius: 12px;
-  border: 1px solid #e8ecf1;
-  background: #fff;
-  cursor: pointer;
-  text-align: left;
-  width: 100%;
-  font-family: var(--sans);
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.admin-notif-item:hover {
-  border-color: #cbd5e1;
-}
-
-.admin-notif-item.unread {
-  border-color: rgba(192, 57, 90, 0.25);
-  background: #fdf8f9;
-}
-
-.admin-notif-item strong {
-  display: block;
-  font-size: 0.88rem;
-  color: #0f172a;
-}
-
-.admin-notif-item span {
-  font-size: 0.78rem;
-  color: #64748b;
-}
-
-.admin-notif-time {
-  display: block;
-  margin-top: 4px;
-  font-size: 0.7rem;
-  opacity: 0.7;
-}
-
 .admin-empty {
   padding: 2rem 1.25rem;
   text-align: center;
@@ -469,3 +423,8 @@
     align-self: flex-start;
   }
 }
+
+.admin-booking-controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; }
+.admin-booking-controls p { flex-basis: 100%; margin: 0; }
+.admin-record-details fieldset { display: grid; gap: .65rem; max-width: 32rem; min-width: 0; }
+.admin-record-details fieldset label { display: grid; gap: .25rem; }

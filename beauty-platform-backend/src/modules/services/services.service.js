@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const repo = require('./services.repository');
+const packages = require('./specialPackages');
 const { toSlug } = require('../../utils/slug');
 const AppError = require('../../utils/appError');
 
@@ -23,7 +24,7 @@ function mapServiceForPublic(service, category) {
   };
 }
 
-exports.getPublicCategories = () => repo.listCategories({ activeOnly: true });
+exports.getPublicCategories = packages.publicCategories;
 
 exports.getPublicServices = () => repo.listServices({ activeOnly: true });
 
@@ -31,7 +32,7 @@ exports.getServicesByCategoryParam = async (categoryParam) => {
   if (!categoryParam) return [];
 
   const category = await repo.findCategoryBySlugOrName(categoryParam);
-  if (!category) return [];
+  if (!category || packages.isPackageCategory(category)) return [];
 
   const services = await repo.listServices({
     activeOnly: true,
@@ -75,43 +76,48 @@ exports.getPopularServices = async (limit = 6) => {
   return list.map((s) => mapServiceForPublic(s, catMap[s.categoryId]));
 };
 
+exports.getPackageSettings = packages.getSettings;
+exports.savePackageSettings = packages.saveSettings;
+
 exports.getPackages = async () => {
   const services = await repo.listServices({ activeOnly: true });
-  return services
-    .filter((s) => s.isPackage)
-    .map((s) => mapServiceForPublic(s, null));
+  return {
+    items: services.filter(s => s.isPackage).map(s => mapServiceForPublic(s, null)),
+    customPackage: await packages.catalog(services),
+  };
 };
 
 exports.getOperations = async () => {
   const stored = await repo.getOperations();
-  return (
-    stored || {
-      servicesOpen: true,
-      productsOpen: true,
-      serviceMessage: 'Service bookings are temporarily paused. Please check back soon.',
-      productMessage: 'Product orders are temporarily paused. Please check back soon.',
-      globalBanner: '',
-    }
-  );
+  return {
+    revision: 0,
+    servicesOpen: true,
+    productsOpen: true,
+    serviceMessage: 'Service bookings are temporarily paused. Please check back soon.',
+    productMessage: 'Product orders are temporarily paused. Please check back soon.',
+    globalBanner: '',
+    ...stored,
+    productStoreEnabled: stored?.productStoreEnabled === true,
+  };
 };
 
 /* ── Admin ── */
 
-exports.adminListCategories = () => repo.listCategories();
+exports.adminListCategories = async () => packages.adminCategories(await repo.listCategories());
 exports.adminListServices = () => repo.listServices();
 
 exports.adminSaveCategory = async (body) => {
   if (!body.name?.trim()) throw new AppError('Category name is required', 400);
   const id = body.id || `cat_${uuidv4().slice(0, 8)}`;
-  return repo.upsertCategory({
-    ...body,
-    id,
-    name: body.name.trim(),
-    slug: body.slug || toSlug(body.name),
-  });
+  if (body.isActive !== undefined && typeof body.isActive !== 'boolean') throw new AppError('Invalid category status', 400);
+  const category = await packages.categoryToSave({ ...body, id, name: body.name.trim() });
+  return repo.upsertCategory({ ...category, slug: category.slug || toSlug(category.name) });
 };
 
 exports.adminDeleteCategory = async (id) => {
+  if (packages.isPackageCategory(await repo.getCategoryById(id)) || packages.isPackageCategory({ id })) {
+    throw new AppError('Special Packages is protected. Disable the category instead.', 409);
+  }
   const services = await repo.listServices({ categoryId: id });
   if (services.length) {
     throw new AppError('Remove or reassign services in this category first', 409);
@@ -132,6 +138,9 @@ exports.adminSaveService = async (body) => {
 
   const category = await repo.getCategoryById(body.categoryId);
   if (!category) throw new AppError('Category not found', 404);
+  if (packages.isPackageCategory(category)) {
+    throw new AppError('Choose a regular category, then manage package eligibility under Special Packages.', 400);
+  }
 
   const id = body.id || `svc_${uuidv4().slice(0, 8)}`;
   return repo.upsertService({
@@ -146,16 +155,30 @@ exports.adminDeleteService = (id) => repo.deleteService(id);
 
 exports.adminGetOperations = () => exports.getOperations();
 
-exports.adminUpdateOperations = (body) => repo.setOperations(body);
+exports.adminUpdateOperations = async (body) => {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new AppError('Invalid operations settings', 400);
+  const current = await exports.getOperations();
+  if (body.revision !== undefined && body.revision !== current.revision) {
+    throw new AppError('Operations changed in another session. Reload before saving.', 409);
+  }
+  const next = { ...current };
+  for (const key of ['servicesOpen', 'productsOpen', 'productStoreEnabled', 'serviceMessage', 'productMessage', 'globalBanner']) {
+    if (!Object.hasOwn(body, key)) continue;
+    if (typeof body[key] !== typeof current[key]) throw new AppError('Invalid setting for ' + key, 400);
+    next[key] = body[key];
+  }
+  return repo.setOperations(next);
+};
 
-const CUSTOM_PACKAGE = { sizes: [4, 5], price: 999, originalPrice: 1549 };
-exports.customPackage = CUSTOM_PACKAGE;
-
-async function resolvePackage(item) {
+async function resolvePackage(item, config) {
   const ids = item.packageServiceIds;
-  if (!Array.isArray(ids) || !CUSTOM_PACKAGE.sizes.includes(ids.length) || new Set(ids).size !== ids.length ||
+  if (!Array.isArray(ids) || !packages.sizes.includes(ids.length) || new Set(ids).size !== ids.length ||
       ids.some((id) => typeof id !== 'string' || !id.trim() || id.length > 200)) {
     throw new AppError('Choose exactly 4 or 5 different services for the special package.', 400);
+  }
+  if (!config.enabled[ids.length]) throw new AppError(`Premium ${ids.length} is currently disabled.`, 400);
+  if (ids.some(id => !config.serviceIdsBySize[ids.length].includes(id))) {
+    throw new AppError('The package selection has changed. Rebuild your package with the listed services.', 400);
   }
   const selected = await Promise.all(ids.map((id) => repo.getServiceById(id)));
   if (selected.some((service) => !service || service.isActive === false || service.isAvailable === false || service.isPackage)) {
@@ -163,8 +186,8 @@ async function resolvePackage(item) {
   }
   return {
     id: item.id,
-    name: `Custom Package (${ids.length} services)`,
-    price: CUSTOM_PACKAGE.price,
+    name: `Premium ${ids.length} (${ids.length} services)`,
+    price: config.prices[ids.length],
     duration: selected.reduce((total, service) => total + (Number(service.duration) || 0), 0),
     quantity: item.quantity,
     packageServiceIds: ids,
@@ -175,11 +198,13 @@ async function resolvePackage(item) {
 exports.resolveServicesFromCartItems = async (items = []) => {
   const resolved = [];
   let subtotal = 0;
+  let packageSettings;
 
   for (const item of items) {
     if (item.id === 'special-pkg' || item.id.startsWith('special-pkg:')) {
       if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 100) throw new AppError('Invalid package quantity', 400);
-      const packageItem = await resolvePackage(item);
+      if (!packageSettings) packageSettings = await packages.checkoutConfig();
+      const packageItem = await resolvePackage(item, packageSettings.config);
       resolved.push(packageItem);
       subtotal += packageItem.price * packageItem.quantity;
       continue;
@@ -205,5 +230,5 @@ exports.resolveServicesFromCartItems = async (items = []) => {
     });
   }
 
-  return { resolved, subtotal };
+  return { resolved, subtotal, packageSettings };
 };

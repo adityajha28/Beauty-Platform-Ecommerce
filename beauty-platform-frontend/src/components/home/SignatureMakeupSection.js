@@ -13,9 +13,9 @@ function SignatureMakeupSection({ allServices }) {
       <div className="sig-makeup-wrap">
         <div className="sig-editorial">
           <span className="sig-tag">The Signature Collection</span>
-          <h2 className="sig-title">Flawless Artistry <br/><span>for Every Occasion.</span></h2>
+          <h2 className="sig-title">Thoughtful Makeup <br/><span>for Your Special Moments.</span></h2>
           <p className="sig-desc">
-            From subtle daytime elegance to breathtaking bridal transformations, our master makeup artists use premium cosmetics to highlight your natural beauty.
+            From a soft daytime look to your wedding day, explore makeup services that celebrate your personal style and enhance your natural beauty.
           </p>
           <Link to="/services?category=makeup" className="sig-explore-btn">
             View All Makeup Services

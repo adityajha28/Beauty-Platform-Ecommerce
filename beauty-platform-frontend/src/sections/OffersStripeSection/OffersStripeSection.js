@@ -80,7 +80,7 @@ export default function OffersStripeSection({ offers = [] }) {
             <h2 id="ofs-heading" className="ofs-title">
               Service <em>Offers</em>
             </h2>
-            <p className="ofs-sub">Limited-time deals on salon &amp; at-home services</p>
+            <p className="ofs-sub">Discover current offers on your favourite beauty services</p>
           </div>
           {items.length > 1 && (
             <div className="ofs-dots" aria-hidden="true">

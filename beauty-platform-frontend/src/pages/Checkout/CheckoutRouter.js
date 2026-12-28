@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, Link, useSearchParams } from "react-router-dom";
 import { useCart } from "../../context/CartContext";
 import useOperationsStatus from "../../hooks/useOperationsStatus";
@@ -11,7 +11,8 @@ import ServiceCheckout from "./ServiceCheckout";
 export default function CheckoutRouter() {
   const [searchParams] = useSearchParams();
   const typeParam = searchParams.get("type");
-  const { cartType, setCartType, productItems, serviceItems } = useCart();
+  const { cartType, setCartType, productItems, serviceItems, clearCart } = useCart();
+  const [submittedBookingId, setSubmittedBookingId] = useState(null);
   const ops = useOperationsStatus();
 
   const checkoutType =
@@ -24,6 +25,15 @@ export default function CheckoutRouter() {
       setCartType(typeParam);
     }
   }, [typeParam, setCartType]);
+
+  function openSubmittedBooking(id) {
+    setSubmittedBookingId(id);
+    clearCart("service");
+  }
+
+  if (submittedBookingId) {
+    return <Navigate to={`/bookings/${encodeURIComponent(submittedBookingId)}?placed=1`} replace />;
+  }
 
   if (!items.length) {
     return (
@@ -115,5 +125,5 @@ export default function CheckoutRouter() {
     );
   }
 
-  return isService ? <ServiceCheckout /> : <ProductCheckout />;
+  return isService ? <ServiceCheckout onSubmitted={openSubmittedBooking} /> : <ProductCheckout />;
 }

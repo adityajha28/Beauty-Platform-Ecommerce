@@ -36,7 +36,7 @@ exports.sendOtp = async (req, res, next) => {
 
 exports.verifyOtp = async (req, res, next) => {
   try {
-    const data = await authService.verifyOtpService(req.normalizedPhone, req.otpCode);
+    const data = await authService.verifyOtpService(req.normalizedPhone, req.otpCode, req.body.whatsappMarketing === true);
     return res.status(200).json({
       message: 'OTP verified successfully',
       ...data,

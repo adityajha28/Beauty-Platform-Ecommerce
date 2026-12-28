@@ -6,7 +6,7 @@ router.get('/service/:id', require('../../utils/http').asyncRoute(async (req, re
   res.set('Cache-Control', 'no-store');
   res.json({ reviews: await require('./reviews.service').approved('service', req.params.id) });
 }));
-router.get('/product/:id', require('../../utils/http').asyncRoute(async (req, res) => {
+router.get('/product/:id', require('../products/productStore').storefront, require('../../utils/http').asyncRoute(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ reviews: await require('./reviews.service').approved('product', req.params.id) });
 }));

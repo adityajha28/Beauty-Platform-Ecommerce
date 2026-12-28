@@ -3,6 +3,7 @@ import AdminLayout from "../../layout/AdminLayout";
 import AdminModal from "../../components/AdminModal";
 import AdminImageField from "../../components/AdminImageField";
 import FirstUserOffersPanel from "../../components/FirstUserOffersPanel";
+import WhatsAppCampaign from "../../components/WhatsAppCampaign";
 import { listOffers, saveOffer, deleteOffer } from "../../services/adminApi";
 import { uid } from "../../../services/cmsStorage";
 import "../../styles/admin-pages.css";
@@ -84,6 +85,8 @@ export default function AdminOffers() {
                   <td>{o.discountPercent ? `${o.discountPercent}%` : "—"}</td>
                   <td><span className={`admin-badge ${o.isActive ? "ok" : "off"}`}>{o.isActive ? "Active" : "Hidden"}</span></td>
                   <td>
+                    {o.isActive !== false && o.code && o.discountPercent > 0 && (o.link || '/services').split('?')[0] === '/services' &&
+                      <WhatsAppCampaign kind="offer" item={o} />}
                     <button type="button" className="admin-btn admin-btn-secondary admin-btn-sm" onClick={() => { setForm({ ...o }); setModal("edit"); }}>Edit</button>{" "}
                     <button type="button" className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDelete(o.id)}>Delete</button>
                   </td>

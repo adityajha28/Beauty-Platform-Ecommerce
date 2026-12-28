@@ -9,117 +9,46 @@ function isConfigured() {
   );
 }
 
-function buildTemplatePayload(otpCode) {
-  const language = { code: env.whatsappLanguageCode };
-
-  if (env.whatsappTemplateType === 'authentication') {
-    return {
-      name: env.whatsappOtpTemplateName,
-      language,
-      components: [
-        {
-          type: 'body',
-          parameters: [{ type: 'text', text: otpCode }],
-        },
-        {
-          type: 'button',
-          sub_type: 'url',
-          index: '0',
-          parameters: [{ type: 'text', text: otpCode }],
-        },
-      ],
-    };
-  }
-
-  return {
-    name: env.whatsappOtpTemplateName,
-    language,
-    components: [
-      {
-        type: 'body',
-        parameters: [{ type: 'text', text: otpCode }],
-      },
-    ],
-  };
+function bodyComponent(values) {
+  return { type: 'body', parameters: values.map(value => ({ type: 'text', text: String(value) })) };
 }
 
-function parseMetaError(status, bodyText) {
-  try {
-    const data = JSON.parse(bodyText);
-    const err = data?.error;
-    if (err?.error_user_msg) return err.error_user_msg;
-    if (err?.message) return err.message;
-  } catch {
-    /* ignore */
+async function sendTemplate(phone, name, values, { copyCode, trackingId } = {}) {
+  if (!isConfigured()) throw new AppError('WhatsApp is not configured on the server', 503);
+  if (!name || !/^\+\d{10,15}$/.test(phone)) throw new AppError('Invalid message configuration', 400);
+  const components = [bodyComponent(values)];
+  if (copyCode) components.push({
+    type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: copyCode }],
+  });
+  const response = await fetch(env.whatsappApiUrl.replace(/\/$/, '') + '/' + env.whatsappPhoneNumberId + '/messages', {
+    method: 'POST',
+    signal: AbortSignal.timeout(env.whatsapp.timeout),
+    headers: { Authorization: 'Bearer ' + env.whatsappAccessToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp', recipient_type: 'individual', to: phone.slice(1), type: 'template',
+      template: { name, language: { code: env.whatsappLanguageCode }, components },
+      biz_opaque_callback_data: trackingId,
+    }),
+  });
+  const data = await response.json().catch(() => ({}));
+  const messageId = data.messages?.[0]?.id;
+  if (!response.ok || !messageId) {
+    const error = new AppError('WhatsApp could not accept the message. Please try again later.', 502);
+    error.providerCode = data.error?.code || response.status;
+    error.retryable = response.status === 429 || Boolean(data.error?.is_transient);
+    error.uncertain = response.ok || (response.status >= 500 && !data.error);
+    console.error('[WhatsApp] Request failed', error.providerCode);
+    throw error;
   }
-  return `WhatsApp API error (${status})`;
+  return { dev: false, accepted: true, delivered: false, messageId, recipientId: data.contacts?.[0]?.user_id };
 }
 
-/**
- * Sends OTP via Meta WhatsApp Cloud API.
- * Falls back to console logging when OTP_DEV_MODE or credentials missing.
- */
-async function sendOtpViaWhatsApp(phoneE164, otpCode) {
-  const digitsOnly = phoneE164.replace(/\D/g, '');
-
-  if (!/^\d{10,15}$/.test(digitsOnly)) {
-    throw new AppError('Invalid phone number for WhatsApp delivery', 400);
-  }
-
+async function sendOtpViaWhatsApp(phone, otpCode) {
   if (env.otpDevMode) {
-    console.log('\n--- OTP (dev mode — not sent via WhatsApp) ---');
-    console.log(`  Phone: ${phoneE164}`);
-    console.log(`  Code:  ${otpCode}`);
-    console.log('  Set WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID in .env');
-    console.log('  Set OTP_DEV_MODE=false to enable live WhatsApp.\n');
+    console.log('Development OTP (console only):', otpCode);
     return { dev: true, delivered: false };
   }
-
-  if (!env.whatsappAccessToken || !env.whatsappPhoneNumberId) {
-    throw new AppError('WhatsApp is not configured on the server', 503);
-  }
-
-  const url = `${env.whatsappApiUrl.replace(/\/$/, '')}/${env.whatsappPhoneNumberId}/messages`;
-
-  const body = {
-    messaging_product: 'whatsapp',
-    recipient_type: 'individual',
-    to: digitsOnly,
-    type: 'template',
-    template: buildTemplatePayload(otpCode),
-  };
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.whatsappAccessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-
-  const responseText = await res.text();
-  let data;
-  try {
-    data = responseText ? JSON.parse(responseText) : {};
-  } catch {
-    data = { raw: responseText };
-  }
-
-  if (!res.ok) {
-    const detail = parseMetaError(res.status, responseText);
-    console.error('[WhatsApp API]', res.status, responseText);
-
-    if (env.nodeEnv !== 'production') {
-      throw new AppError(`WhatsApp delivery failed: ${detail}`, 502);
-    }
-    throw new AppError('Failed to send OTP via WhatsApp. Please try again later.', 502);
-  }
-
-  const messageId = data?.messages?.[0]?.id;
-  console.log(`[WhatsApp] OTP sent to ${phoneE164} (message id: ${messageId || 'n/a'})`);
-
-  return { dev: false, delivered: true, messageId, data };
+  return sendTemplate(phone, env.whatsappOtpTemplateName, [otpCode], { copyCode: otpCode });
 }
 
 function getWhatsAppStatus() {
@@ -134,6 +63,7 @@ function getWhatsAppStatus() {
 }
 
 module.exports = {
+  sendTemplate,
   sendOtpViaWhatsApp,
   isConfigured,
   getWhatsAppStatus,

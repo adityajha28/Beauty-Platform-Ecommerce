@@ -22,7 +22,7 @@
 }
 
 .admin-menu-btn {
-  display: none;
+  display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 5px;
@@ -109,7 +109,26 @@
   cursor: pointer;
 }
 
+.admin-bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  font-size: 1.22rem;
+  color: #334155;
+  cursor: pointer;
+}
+.admin-bell:hover, .admin-bell[aria-expanded="true"] { background: #fff1f4; color: #9f1239; }
 .admin-notif-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  box-shadow: 0 0 0 2px #fff;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -159,18 +178,9 @@
 .admin-user-details { min-width: 0; max-width: clamp(130px, 22vw, 280px); }
 .admin-user-caption, .admin-user-email { display: block; font-size: 0.68rem; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-@media (max-width: 1023px) {
-  .admin-menu-btn {
-    display: flex;
-  }
-}
 
 @media (max-width: 640px) {
   .admin-topbar-eyebrow {
-    display: none;
-  }
-
-  .admin-notif-label {
     display: none;
   }
 
@@ -183,18 +193,13 @@
   }
 
   .admin-topbar { flex-wrap: wrap; }
-  .admin-topbar-actions { flex: 1 0 100%; justify-content: flex-end; }
+  .admin-topbar-actions { flex: 1 0 100%; justify-content: flex-end; min-width: 0; }
+  .admin-topbar-user { min-width: 0; }
   .admin-user-details { max-width: min(52vw, 260px); }
 
   .admin-topbar-user {
     padding: 0.2rem;
     border: none;
     background: transparent;
-  }
-}
-
-@media (min-width: 1024px) {
-  .admin-menu-btn {
-    display: none !important;
   }
 }
