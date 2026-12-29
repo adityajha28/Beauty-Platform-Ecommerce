@@ -6,10 +6,54 @@ outside Git. No CI/CD service is needed.
 
 ## Deployment record
 
-On 2026-12-29 the local `oraya` CLI profile used a browser sign-in and region
-`ap-south-1`. GitHub branch `main` and annotated tag `v1.0.0` pointed to
-`d3963ca` when published. This infrastructure is maintained separately from
-that application tag.
+On 2026-12-30 the `oraya` profile was used to verify the production resources
+in Mumbai (`ap-south-1`). The site is still offline. The application data,
+website files and uploaded media have not been migrated.
+
+| Stack | Configuration |
+| --- | --- |
+| `oraya-prod-registry` | [Immutable ECR repository](registry.yml) with scan on push. Release `v1.0.1` at `e02cb07` had nine high OS findings. Check the replacement scan before selecting its digest. |
+| `oraya-prod-tables` | [Schema generator](render-tables.cjs) for 15 on-demand tables with deletion protection and 11 indexes. Sessions and Otps expire via `ttl`. The other 13 tables use point-in-time recovery. |
+| `oraya-prod-storage` | [Private storage](storage.yml) with versioning, encryption and HTTPS policies on both buckets, plus 30-day retention for `/ecs/oraya-prod-backend`. |
+| `oraya-prod-network` | [Network](network.yml) with private backend subnets and NAT deferred until launch. |
+| `oraya-prod-ecs-iam` | [Roles](ecs-iam.yml) for the EC2 host, ECS execution and application access. |
+
+To review future schema changes, install the backend dependencies first.
+Run from the repository root. The generator uses the application table
+definitions and writes a local CloudFormation template without seeding data.
+
+```powershell
+$schema = Join-Path $env:TEMP 'oraya-prod-tables.json'
+node infrastructure/render-tables.cjs $schema
+if ($LASTEXITCODE) { throw 'Schema generation failed' }
+aws cloudformation validate-template --profile oraya --region ap-south-1 --template-body "file://$schema"
+```
+
+Review the change set for replacements and index changes before applying it.
+The tables, buckets, log group and repository have retention policies.
+Deleting the stacks can leave retained resources and ongoing charges.
+
+### Remaining launch checks
+
+1. Complete provider settings below and review the ECR scan and application
+   dependencies. Record the approved manifest digest for the task definition.
+2. Request the ALB certificate for `api.orayabeauty.in` in Mumbai and the
+   CloudFront certificate for `www.orayabeauty.in` in `us-east-1`.
+   Validate ownership through GoDaddy before switching traffic.
+3. Keep both buckets private. Configure CloudFront origin access control for
+   the frontend origin and a separate `/media/*` behavior for the media bucket.
+   Preserve the `media/` key prefix and exclude media from SPA route rewrites.
+4. Enable shared NAT at ECS launch. Start the private EC2 hosts and service,
+   verify ALB target health at `/api/ready`, and test sign-in, uploads,
+   payment webhooks and booking flows before the public DNS cutover.
+
+The 2026-12-30 npm audit with development dependencies omitted found zero
+backend issues. All 35 frontend findings (16 high, 10 moderate, 9 low)
+traced to `react-scripts` in the lockfile. None of those packages appeared
+in the production source maps. Build tooling remains affected. Review its
+upgrade separately, keep development servers private and rerun the audit
+and tests before publishing. Never upload source maps or development files
+to the public distribution.
 
 The Mumbai CloudFormation stack `oraya-prod-ecs-iam` reached
 `CREATE_COMPLETE`. The host role is in its instance profile. The ECS task
@@ -93,8 +137,7 @@ image and [production settings](../docs/production-readiness.md) for application
 
 ## Secrets Manager at deployment
 
-Create the following two **Other type of secret** entries in Mumbai when
-deploying. Use the AWS-managed Secrets Manager encryption key. The examples
+Both entries exist in Mumbai with the AWS-managed encryption key. The examples
 are public templates. Enter live values only in Secrets Manager and never
 save a populated copy in this repository. Leave the local development
 `.env` files and Docker Compose settings separate.
@@ -106,9 +149,10 @@ save a populated copy in this repository. Leave the local development
 
 ### Backend
 
-1. Fill the blank values in Secrets Manager. Generate independent random
-   JWT secrets and OTP pepper, configure the production bucket, Razorpay keys,
-   webhook secret and live WhatsApp settings. Check the domain, sender, API
+1. Preserve the generated JWT secrets, OTP pepper and production bucket.
+   The allowed origin and media base URL are `https://www.orayabeauty.in`.
+   Fill in the blank Razorpay keys, webhook secret and live WhatsApp settings
+   in Secrets Manager. Use a fresh Meta token. Check the domain, sender, API
    version, language and templates. Keep notification flags off until tested.
    Keep `PORT` at 5000 to match the task definition and security groups.
    Check that the ALB is the only proxy before using `TRUST_PROXY=1`.
@@ -117,8 +161,8 @@ save a populated copy in this repository. Leave the local development
    region and task role credentials. Do not add AWS keys, local database
    endpoints, node runtime switches or one-time admin passwords. Use a
    separate short-lived secret for admin provisioning if required.
-3. Publish a **new** backend image containing the loader. The original
-   `v1.0.0` release predates this integration. Create the log group and enable
+3. Use an approved image with the settings loader. The original
+   `v1.0.0` release predates this integration. Verify the log group and enable
    the planned NAT route before starting ECS. Use [backend-task.yml](backend-task.yml)
    with the new ECR manifest digest and the full backend secret ARN.
    The task definition contains one secret reference and no individual settings.
@@ -141,8 +185,8 @@ the raw JSON. See [ECS secret injection](https://docs.aws.amazon.com/AmazonECS/l
 
 ### Frontend
 
-Use a clean frontend directory without dotenv files. Set `REACT_APP_API_URL`
-to the confirmed HTTPS endpoint ending in `/api`. Future public settings must
+Use a clean frontend directory without dotenv files. `REACT_APP_API_URL`
+is `https://api.orayabeauty.in/api`. Future public settings must
 start with `REACT_APP_PUBLIC_`. All values here must be safe for visitors.
 Never enter tokens, private API keys or passwords. The browser never calls
 Secrets Manager. After an edit, rebuild and republish the static files and

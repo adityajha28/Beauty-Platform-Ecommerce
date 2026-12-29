@@ -70,7 +70,7 @@ result before continuing. No CI/CD service is required.
 
 1. Confirm the intended branch, remote tracking state and available version.
    Fetch remote refs when preparing the actual release. Resolve any divergence
-   before tagging. The sample tag `v1.0.0` is only a candidate.
+   before tagging. Check the version in both package manifests and lockfiles.
 
    ```powershell
    git fetch origin --tags
@@ -106,13 +106,13 @@ result before continuing. No CI/CD service is required.
    Keep the Node image digest and lockfile under review when applying patches.
 
    ```powershell
-   $version = 'v1.0.0'
+   $version = 'v' + (Get-Content beauty-platform-backend/package.json -Raw | ConvertFrom-Json).version
    if (git status --porcelain) { throw 'Review pending changes before tagging' }
    if (git tag --list $version) { throw 'Select a new version' }
    $revision = git rev-parse HEAD
    git tag -a $version $revision -m "Oraya $version"
    if ($LASTEXITCODE -ne 0) { throw 'Tag creation failed' }
-   docker build --platform linux/amd64 --target runtime --label "org.opencontainers.image.revision=$revision" -t "oraya-backend:$version" beauty-platform-backend
+   docker build --platform linux/amd64 --provenance=false --target runtime --label "org.opencontainers.image.revision=$revision" -t "oraya-backend:$version" beauty-platform-backend
    docker image inspect "oraya-backend:$version" --format '{{.Id}} {{.Os}}/{{.Architecture}} {{.Config.User}}'
    ```
 

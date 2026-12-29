@@ -1,6 +1,6 @@
 {
     "name": "beauty-platform-frontend",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "private": true,
     "dependencies": {
         "@reduxjs/toolkit": "^2.15.0",
