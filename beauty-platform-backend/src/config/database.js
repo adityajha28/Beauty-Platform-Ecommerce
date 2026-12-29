@@ -1,5 +1,7 @@
 const path = require('node:path');
-require('dotenv').config({ path: path.resolve(__dirname, '../../.env'), quiet: true });
+if (!require('./applicationSecret')(process.env)) {
+  require('dotenv').config({ path: path.resolve(__dirname, '../../.env'), quiet: true });
+}
 
 const production = process.env.NODE_ENV === 'production';
 const endpoint = process.env.DYNAMODB_ENDPOINT?.trim() || undefined;

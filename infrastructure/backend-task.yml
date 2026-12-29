@@ -1,0 +1,43 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Oraya ECS on EC2 backend task with whole-secret configuration
+Parameters:
+  BackendSecretArn:
+    Type: String
+    Description: Full ARN of oraya/prod/backend including the Secrets Manager suffix
+    AllowedPattern: 'arn:aws:secretsmanager:ap-south-1:[0-9]{12}:secret:oraya/prod/backend-[A-Za-z0-9]{6}'
+  ImageDigest:
+    Type: String
+    Description: ECR manifest digest for a release with the ORAYA_CONFIG loader
+    AllowedPattern: 'sha256:[a-f0-9]{64}'
+Resources:
+  BackendTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: oraya-prod-backend
+      RequiresCompatibilities: [EC2]
+      NetworkMode: awsvpc
+      ExecutionRoleArn: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/oraya-prod-ecs-execution'
+      TaskRoleArn: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/oraya-prod-ecs-task'
+      ContainerDefinitions:
+        - Name: backend
+          Image: !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}/oraya-backend@${ImageDigest}'
+          Essential: true
+          Cpu: 512
+          Memory: 1024
+          ReadonlyRootFilesystem: true
+          StopTimeout: 30
+          PortMappings:
+            - ContainerPort: 5000
+              Protocol: tcp
+          Secrets:
+            - Name: ORAYA_CONFIG
+              ValueFrom: !Ref BackendSecretArn
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: /ecs/oraya-prod-backend
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: ecs
+Outputs:
+  TaskDefinitionArn:
+    Value: !Ref BackendTask

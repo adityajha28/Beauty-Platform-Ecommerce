@@ -1,0 +1,214 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Oraya public load balancer and private ECS on EC2 network
+Parameters:
+  NatMode:
+    Type: String
+    AllowedValues: [Deferred, Shared, PerZone]
+    Description: Deferred keeps private subnets offline except for gateway endpoints
+Conditions:
+  UseNat: !Not [!Equals [!Ref NatMode, Deferred]]
+  UseSecondNat: !Equals [!Ref NatMode, PerZone]
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: oraya-prod}]
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{Key: Name, Value: oraya-prod-igw}]
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+  PublicRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{Key: Name, Value: oraya-prod-public}]
+  PublicDefault:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRoutes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  PublicA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs '']
+      CidrBlock: 10.0.1.0/24
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: oraya-prod-public-a}]
+  PublicAssociationA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicA
+      RouteTableId: !Ref PublicRoutes
+  PrivateA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs '']
+      CidrBlock: 10.0.11.0/24
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: oraya-prod-private-a}]
+  PrivateAssociationA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateA
+      RouteTableId: !Ref PrivateRoutesA
+  PrivateRoutesA:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{Key: Name, Value: oraya-prod-private-a}]
+  NatAddressA:
+    Type: AWS::EC2::EIP
+    Condition: UseNat
+    DependsOn: GatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags: [{Key: Name, Value: oraya-prod-nat-a}]
+  NatA:
+    Type: AWS::EC2::NatGateway
+    Condition: UseNat
+    DependsOn: [PublicDefault, PublicAssociationA]
+    Properties:
+      ConnectivityType: public
+      AllocationId: !GetAtt NatAddressA.AllocationId
+      SubnetId: !Ref PublicA
+      Tags: [{Key: Name, Value: oraya-prod-nat-a}]
+  PrivateDefaultA:
+    Type: AWS::EC2::Route
+    Condition: UseNat
+    Properties:
+      RouteTableId: !Ref PrivateRoutesA
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatA
+  PublicB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs '']
+      CidrBlock: 10.0.2.0/24
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: oraya-prod-public-b}]
+  PublicAssociationB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicB
+      RouteTableId: !Ref PublicRoutes
+  PrivateB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs '']
+      CidrBlock: 10.0.12.0/24
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: oraya-prod-private-b}]
+  PrivateAssociationB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateB
+      RouteTableId: !Ref PrivateRoutesB
+  PrivateRoutesB:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{Key: Name, Value: oraya-prod-private-b}]
+  NatAddressB:
+    Type: AWS::EC2::EIP
+    Condition: UseSecondNat
+    DependsOn: GatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags: [{Key: Name, Value: oraya-prod-nat-b}]
+  NatB:
+    Type: AWS::EC2::NatGateway
+    Condition: UseSecondNat
+    DependsOn: [PublicDefault, PublicAssociationB]
+    Properties:
+      ConnectivityType: public
+      AllocationId: !GetAtt NatAddressB.AllocationId
+      SubnetId: !Ref PublicB
+      Tags: [{Key: Name, Value: oraya-prod-nat-b}]
+  PrivateDefaultB:
+    Type: AWS::EC2::Route
+    Condition: UseNat
+    Properties:
+      RouteTableId: !Ref PrivateRoutesB
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !If [UseSecondNat, !Ref NatB, !Ref NatA]
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Gateway
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.s3'
+      RouteTableIds: [!Ref PrivateRoutesA, !Ref PrivateRoutesB]
+  DynamoDBEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Gateway
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.dynamodb'
+      RouteTableIds: [!Ref PrivateRoutesA, !Ref PrivateRoutesB]
+  HostGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref Vpc
+      GroupDescription: Private ECS host HTTPS egress
+      Tags: [{Key: Name, Value: oraya-prod-host}]
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  TaskGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref Vpc
+      GroupDescription: Private ECS task HTTPS egress
+      Tags: [{Key: Name, Value: oraya-prod-task}]
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  LoadBalancerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref Vpc
+      GroupDescription: Public HTTPS and HTTP redirect to HTTPS
+      Tags: [{Key: Name, Value: oraya-prod-alb}]
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 5000
+          ToPort: 5000
+          DestinationSecurityGroupId: !Ref TaskGroup
+  TaskFromLoadBalancer:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref TaskGroup
+      SourceSecurityGroupId: !Ref LoadBalancerGroup
+      IpProtocol: tcp
+      FromPort: 5000
+      ToPort: 5000
+Outputs:
+  VpcId:
+    Value: !Ref Vpc
+  PublicSubnetIds:
+    Value: !Join [',', [!Ref PublicA, !Ref PublicB]]
+  PrivateSubnetIds:
+    Value: !Join [',', [!Ref PrivateA, !Ref PrivateB]]
+  LoadBalancerSecurityGroup:
+    Value: !Ref LoadBalancerGroup
+  HostSecurityGroup:
+    Value: !Ref HostGroup
+  TaskSecurityGroup:
+    Value: !Ref TaskGroup
+  OutboundMode:
+    Value: !Ref NatMode
