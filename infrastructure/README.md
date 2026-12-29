@@ -36,7 +36,10 @@ Deleting the stacks can leave retained resources and ongoing charges.
 ### Remaining launch checks
 
 1. Complete provider settings below and review the ECR scan and application
-   dependencies. Record the approved manifest digest for the task definition.
+   dependencies. Exclude the rejected ECR candidate `v1.0.2` (one critical
+   and 14 high OS findings). Use only the tested, approved manifest digest
+   for the task definition. Alpine updates are applied during image build.
+   Rebuilding later can change the package set and requires a new scan.
 2. Request the ALB certificate for `api.orayabeauty.in` in Mumbai and the
    CloudFront certificate for `www.orayabeauty.in` in `us-east-1`.
    Validate ownership through GoDaddy before switching traffic.
