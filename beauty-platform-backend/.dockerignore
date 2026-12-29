@@ -1,0 +1,16 @@
+# Only the application, manifests and isolated test inputs enter the build context.
+**
+!package.json
+!package-lock.json
+!src/
+!src/**
+!scripts/setup-database.js
+!test/
+!test/**
+**/node_modules/
+**/.env*
+**/*.key
+**/*.pem
+**/*.log
+**/*.db*
+**/uploads/

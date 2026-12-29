@@ -1,0 +1,35 @@
+name: oraya-backend-tests
+services:
+  db:
+    image: amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
+    command: -jar DynamoDBLocal.jar -sharedDb -inMemory
+  tests:
+    build:
+      context: ../beauty-platform-backend
+      target: test
+    # The integration suite deliberately accesses only localhost:8000.
+    network_mode: service:db
+    environment:
+      NODE_ENV: test
+      RUN_DYNAMODB_TESTS: "true"
+      JWT_SECRET: isolated-test-access-secret-only
+      JWT_REFRESH_SECRET: isolated-test-refresh-secret-only
+    command:
+      - sh
+      - -ec
+      - |
+        node -e "
+          const { ListTablesCommand } = require('@aws-sdk/client-dynamodb');
+          const db = require('./src/config/dynamoClient');
+          (async () => {
+            for (let i = 0; i < 30; i++) {
+              try { await db.send(new ListTablesCommand({ Limit: 1 })); return; }
+              catch { await new Promise(resolve => setTimeout(resolve, 500)); }
+            }
+            throw new Error('Test DynamoDB did not start');
+          })().finally(() => db.destroy());
+        "
+        exec npm test
+networks:
+  default:
+    internal: true
