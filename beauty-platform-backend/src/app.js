@@ -37,7 +37,11 @@ app.use('/api/webhooks/whatsapp', require('./modules/whatsapp/webhook'));
 app.use(express.json());
 const media = require('./modules/media/media.routes');
 app.use('/api/admin', media.router);
-app.use('/media', express.static(media.directory, { dotfiles: 'deny', setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff') }));
+if ((process.env.MEDIA_STORAGE || (process.env.S3_BUCKET ? 's3' : 'local')) === 's3') {
+  app.get('/media/:name', require('./modules/media/catalogImage').catalogImage());
+} else {
+  app.use('/media', express.static(media.directory, { dotfiles: 'deny', setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff') }));
+}
 
 app.get('/', (req, res) => {
   res.send('API is running...');

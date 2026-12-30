@@ -23,7 +23,7 @@ function publicSettings(json) {
   return settings;
 }
 
-function build(run = spawnSync) {
+function build(run = spawnSync, nginx = process.argv.includes('--nginx')) {
   const root = path.resolve(__dirname, '..');
   for (const file of ['.env', '.env.local', '.env.production', '.env.production.local']) {
     if (fs.existsSync(path.join(root, file))) {
@@ -41,6 +41,13 @@ function build(run = spawnSync) {
     if (/^(REACT_APP_|PUBLIC_URL$|ORAYA_CONFIG$|AWS_)/i.test(key)) delete env[key];
   }
   Object.assign(env, publicSettings(result.stdout));
+  if (nginx) {
+    if (env.REACT_APP_API_URL !== 'https://api.orayabeauty.in/api') {
+      throw new Error('Verify the production API address before packaging Nginx');
+    }
+    env.BUILD_PATH = 'build-nginx';
+    env.GENERATE_SOURCEMAP = 'false';
+  }
   const child = run(process.execPath, [require.resolve('react-scripts/scripts/build')], {
     cwd: root, env, stdio: 'inherit',
   });

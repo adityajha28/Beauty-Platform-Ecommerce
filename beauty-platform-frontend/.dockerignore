@@ -1,0 +1,9 @@
+**
+!nginx.conf
+!build-nginx/
+!build-nginx/**
+**/*.map
+**/.env*
+**/*.pem
+**/*.key
+**/.git

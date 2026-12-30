@@ -1,0 +1,182 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Oraya Nginx image repository, private ECS task, ALB target group and monitoring
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  LoadBalancerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+  ImageDigest:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^sha256:[0-9a-f]{64}$'
+    Description: Leave empty for initial repository setup. Supply the scanned ECR digest for ECS.
+  AlarmTopicArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^arn:aws:sns:ap-south-1:[0-9]{12}:[a-zA-Z0-9_-]+$'
+    Description: Optional existing SNS topic for frontend alarms.
+Conditions:
+  HasImage: !Not [!Equals [!Ref ImageDigest, '']]
+  Notify: !Not [!Equals [!Ref AlarmTopicArn, '']]
+Resources:
+  Repository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RepositoryName: oraya-frontend
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: {ScanOnPush: true}
+      EncryptionConfiguration: {EncryptionType: AES256}
+  FrontendLogs:
+    Type: AWS::Logs::LogGroup
+    Condition: HasImage
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: /ecs/oraya-prod-frontend
+      RetentionInDays: 30
+  TrafficQuery:
+    Type: AWS::Logs::QueryDefinition
+    Condition: HasImage
+    Properties:
+      Name: Oraya/Nginx traffic and response time
+      LogGroupNames: [!Ref FrontendLogs]
+      QueryString: |
+        filter service = "frontend"
+        | stats count(*) as requests, sum(bytes) as sentBytes,
+          pct(seconds, 95) as p95Seconds by bin(5m), category, status, encoding
+  Errors:
+    Type: AWS::Logs::MetricFilter
+    Condition: HasImage
+    Properties:
+      LogGroupName: !Ref FrontendLogs
+      FilterPattern: '{ ($.service = "frontend") && ($.status >= 500) }'
+      MetricTransformations:
+        - MetricNamespace: Oraya/Production
+          MetricName: NginxServerErrors
+          MetricValue: '1'
+          DefaultValue: 0
+  ServerErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasImage
+    Properties:
+      AlarmDescription: At least five Nginx server errors within five minutes
+      Namespace: Oraya/Production
+      MetricName: NginxServerErrors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [Notify, [!Ref AlarmTopicArn], !Ref AWS::NoValue]
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Condition: HasImage
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:*'
+      Policies:
+        - PolicyName: PullFrontendAndWriteLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: '*'
+              - Effect: Allow
+                Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer, ecr:BatchCheckLayerAvailability]
+                Resource: !GetAtt Repository.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt FrontendLogs.Arn
+  FrontendGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: HasImage
+    Properties:
+      VpcId: !Ref VpcId
+      GroupDescription: Static frontend accepts only the ALB
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          SourceSecurityGroupId: !Ref LoadBalancerSecurityGroup
+      # No external outbound connections. ECS image pulls and logs use the host.
+      SecurityGroupEgress:
+        - {IpProtocol: '-1', CidrIp: 127.0.0.1/32}
+  ToFrontend:
+    Type: AWS::EC2::SecurityGroupEgress
+    Condition: HasImage
+    Properties:
+      GroupId: !Ref LoadBalancerSecurityGroup
+      IpProtocol: tcp
+      FromPort: 8080
+      ToPort: 8080
+      DestinationSecurityGroupId: !Ref FrontendGroup
+  Targets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Condition: HasImage
+    Properties:
+      VpcId: !Ref VpcId
+      Protocol: HTTP
+      Port: 8080
+      TargetType: ip
+      HealthCheckPath: /healthz
+      Matcher: {HttpCode: '200'}
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Condition: HasImage
+    Properties:
+      Family: oraya-prod-frontend
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [EC2]
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: frontend
+          Image: !Sub '${Repository.RepositoryUri}@${ImageDigest}'
+          Essential: true
+          Cpu: 256
+          Memory: 256
+          ReadonlyRootFilesystem: true
+          LinuxParameters:
+            Capabilities: {Drop: [ALL]}
+            Tmpfs:
+              - ContainerPath: /tmp
+                Size: 16
+                MountOptions: [rw, noexec, nosuid, nodev]
+          PortMappings:
+            - ContainerPort: 8080
+              Protocol: tcp
+          HealthCheck:
+            Command: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/healthz']
+            Interval: 30
+            Timeout: 3
+            Retries: 3
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref FrontendLogs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: ecs
+Outputs:
+  RepositoryUri:
+    Value: !GetAtt Repository.RepositoryUri
+  TaskDefinitionArn:
+    Condition: HasImage
+    Value: !Ref Task
+  FrontendSecurityGroup:
+    Condition: HasImage
+    Value: !Ref FrontendGroup
+  TargetGroupArn:
+    Condition: HasImage
+    Value: !Ref Targets

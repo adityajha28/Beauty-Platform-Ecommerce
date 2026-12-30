@@ -23,3 +23,15 @@ test('AWS build reads only the public entry and stops if retrieval fails', () =>
     return { status: 1 };
   }), /Cannot read frontend/);
 });
+
+test('Nginx packaging isolates the production bundle, with source maps disabled', () => {
+  const run = api => (command, args, options) => {
+    if (args[0] === 'secretsmanager') return { status: 0, stdout: JSON.stringify({ REACT_APP_API_URL: api }) };
+    assert.equal(options.env.BUILD_PATH, 'build-nginx');
+    assert.equal(options.env.GENERATE_SOURCEMAP, 'false');
+    assert.equal(options.env.REACT_APP_API_URL, api);
+    return { status: 0 };
+  };
+  assert.throws(() => build(run('https://example.org/api'), true), /production API/);
+  build(run('https://api.orayabeauty.in/api'), true);
+});

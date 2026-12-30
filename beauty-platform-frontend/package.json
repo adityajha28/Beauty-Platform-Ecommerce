@@ -1,6 +1,6 @@
 {
     "name": "beauty-platform-frontend",
-    "version": "1.0.3",
+    "version": "1.1.0",
     "private": true,
     "dependencies": {
         "@reduxjs/toolkit": "^2.15.0",
@@ -36,6 +36,7 @@
         "start": "react-scripts start",
         "build": "react-scripts build",
         "build:aws": "node scripts/build-aws.cjs",
+        "build:nginx": "node scripts/build-aws.cjs --nginx",
         "test": "react-scripts test --watchAll=false"
     },
     "eslintConfig": {

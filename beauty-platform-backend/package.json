@@ -1,6 +1,6 @@
 {
   "name": "beauty-platform-backend",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "",
   "main": "src/app.js",
   "scripts": {

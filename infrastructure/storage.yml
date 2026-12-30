@@ -1,5 +1,13 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Private frontend and media storage plus ECS logs for Oraya
+Parameters:
+  DistributionId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[A-Z0-9]{8,32}$'
+    Description: DistributionId from oraya-prod-delivery. Empty disables CloudFront reads.
+Conditions:
+  AllowDelivery: !Not [!Equals [!Ref DistributionId, '']]
 Resources:
   BackendLogs:
     Type: AWS::Logs::LogGroup
@@ -51,6 +59,18 @@ Resources:
             Condition:
               Bool:
                 aws:SecureTransport: 'false'
+          - !If
+            - AllowDelivery
+            - Sid: ReadWebsiteFromCloudFront
+              Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Sub '${Frontend.Arn}/*'
+              Condition:
+                StringEquals:
+                  AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DistributionId}'
+            - !Ref AWS::NoValue
   Media:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
@@ -94,6 +114,18 @@ Resources:
             Condition:
               Bool:
                 aws:SecureTransport: 'false'
+          - !If
+            - AllowDelivery
+            - Sid: ReadCatalogMediaFromCloudFront
+              Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Sub '${Media.Arn}/media/*'
+              Condition:
+                StringEquals:
+                  AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DistributionId}'
+            - !Ref AWS::NoValue
 Outputs:
   FrontendBucket:
     Value: !Ref Frontend

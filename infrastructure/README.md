@@ -40,15 +40,123 @@ Deleting the stacks can leave retained resources and ongoing charges.
    and 14 high OS findings). Use only the tested, approved manifest digest
    for the task definition. Alpine updates are applied during image build.
    Rebuilding later can change the package set and requires a new scan.
-2. Request the ALB certificate for `api.orayabeauty.in` in Mumbai and the
-   CloudFront certificate for `www.orayabeauty.in` in `us-east-1`.
-   Validate ownership through GoDaddy before switching traffic.
-3. Keep both buckets private. Configure CloudFront origin access control for
-   the frontend origin and a separate `/media/*` behavior for the media bucket.
-   Preserve the `media/` key prefix and exclude media from SPA route rewrites.
+2. ACM issued both certificates. Keep the three GoDaddy validation CNAME
+   records for renewal. The Mumbai certificate covers `api.orayabeauty.in`.
+   The `us-east-1` certificate covers `orayabeauty.in` and `www.orayabeauty.in`.
+3. Use the [Nginx frontend](frontend.yml) for the initial release. Request a
+   Mumbai ACM certificate for `www.orayabeauty.in` for the regional ALB and
+   confirm issuance. Preserve the existing API certificate. Keep both S3
+   buckets private. CloudFront is optional.
 4. Enable shared NAT at ECS launch. Start the private EC2 hosts and service,
    verify ALB target health at `/api/ready`, and test sign-in, uploads,
    payment webhooks and booking flows before the public DNS cutover.
+
+### Nginx website delivery
+
+The frontend image contains an optimized static React build. Nginx serves
+port 8080 with a read-only filesystem and a small writable `/tmp`. Its task
+has no application IAM role or runtime secrets. For a manual build, run the
+following from a clean checkout with the `oraya` AWS session active. Check
+each exit code before continuing.
+
+```powershell
+Push-Location beauty-platform-frontend
+npm.cmd ci
+node --test scripts/build-aws.test.cjs
+npm.cmd run build:nginx
+docker build --platform linux/amd64 --provenance=false -t oraya-frontend:nginx-check .
+node --test scripts/test-nginx.cjs
+Pop-Location
+```
+
+The build reads only the public frontend entry, checks the API hostname and
+writes `build-nginx/` without source maps. Build and scan a **new backend
+image** as well. The previous backend release lacks S3 image delivery.
+
+1. Review a change set for `oraya-prod-frontend` in Mumbai using
+   [frontend.yml](frontend.yml), `CAPABILITY_IAM`, and the network stack's
+   `VpcId` and `LoadBalancerSecurityGroup` outputs. Initially omit
+   `ImageDigest` to create only the private ECR repository.
+2. Push the tested image using a fresh immutable release tag. Review the
+   ECR scan. Update the same stack with the approved manifest digest. Supply
+   an existing `AlarmTopicArn` if notifications are desired. Preserve
+   `ImageDigest` on updates. Clearing it would remove the task, target
+   group, security group, execution role, saved query, metric filter and
+   alarm, and detach the retained log group from the stack.
+3. Apply the reviewed backend [role update](ecs-iam.yml) to allow
+   `s3:GetObject` under `media/*`. Use the updated backend digest in
+   [backend-task.yml](backend-task.yml). Leave the storage stack unchanged.
+4. At launch, use the task, security group and IP target group from the
+   frontend stack for a private EC2-backed ECS service. Check host memory
+   and available network interfaces for both tasks and rolling deployments.
+   The stack does not start EC2, ECS services or the ALB.
+
+Apply these HTTPS listener rules in order. Restrict prelaunch access to
+testers and return a fixed 404 for unknown hosts. Redirect HTTP to HTTPS.
+
+| Host | Path | Destination |
+| --- | --- | --- |
+| `www.orayabeauty.in` | `/media/*` | Backend IP targets on port 5000 |
+| `www.orayabeauty.in` | Remaining paths | Nginx IP targets on port 8080 |
+| `api.orayabeauty.in` | `/api/*` | Backend IP targets on port 5000 |
+
+Keep `S3_PUBLIC_BASE_URL=https://www.orayabeauty.in`. Check an uploaded
+image through the website and verify the anonymous S3 URL remains blocked.
+Only admin-uploaded UUID image names are served. At cutover point the
+`www` and `api` CNAMEs to the ALB and configure HTTPS forwarding from the
+GoDaddy apex to `www`. Check for a redirect loop before enabling forwarding.
+
+### Caching and monitoring
+
+- HTML revalidates on each visit. Hashed build files and unique uploaded
+  images are immutable for a year. Unversioned images under `brand/` and
+  `images/` cache for one hour. Replace images under a new name to refresh
+  them immediately. Nginx precompresses JS and CSS and caches file metadata.
+  API calls never use a shared response cache.
+- ECS and the ALB use `/healthz`, which checks the deployed HTML file.
+  Nginx connection counters are available inside the container only at
+  `http://127.0.0.1:8081/nginx_status`. The frontend test exercises this endpoint.
+- In CloudWatch Logs Insights, run **Oraya/Nginx traffic and response time**
+  against `/ecs/oraya-prod-frontend`. The access log omits request paths,
+  query strings and client identifiers. The p95 is Nginx request duration,
+  separate from full browser loading time and API latency.
+- The default alarm threshold is five Nginx 5xx responses in five minutes.
+  Without an SNS topic it records state only. Log ingestion, queries, custom
+  metrics and alarms may incur AWS charges. Monitor ALB target health and
+  backend errors separately. An unreachable target can produce no Nginx logs.
+
+### Optional future CloudFront delivery
+
+The first creation of `oraya-prod-delivery` rolled back because CloudFront
+required AWS account verification. The distribution does not exist. The
+new S3 permissions in [storage.yml](storage.yml) have not been applied.
+Keep the original ACM validation records. AWS account verification requires
+an account and billing case in [AWS Support](https://console.aws.amazon.com/support/home#/case/create).
+
+After AWS enables distribution creation, verify that the failed delivery stack
+is still `ROLLBACK_COMPLETE` with no remaining resources. Remove only that
+empty stack record before reusing its name. Leave the storage stack intact.
+
+1. Run `node --test infrastructure/delivery.test.cjs` with the frontend
+   dependencies installed. Review a Mumbai change set for [delivery.yml](delivery.yml)
+   using the issued website ARN from Northern Virginia as `WebsiteCertificateArn`
+   and `SiteMode=Validation`. Expect one distribution, one viewer function and
+   one S3 origin access control. Wait for stack creation and distribution deployment.
+2. Pass its `DistributionId` output to the existing `oraya-prod-storage` stack.
+   Expect only two bucket policy modifications. Retain the HTTPS requirements
+   and public access blocks. The distribution can read frontend objects and
+   only the `media/` prefix of the second bucket. It cannot upload or list objects.
+3. Use distinct, temporary text markers at `_oraya-check.txt` in the frontend
+   bucket and `media/_oraya-check.txt` in the media bucket. Check the matching
+   HTTPS paths at the `DistributionDomain` output, confirm anonymous S3 reads
+   fail and verify that other viewer paths return 403. Remove the marker versions.
+4. Before publishing, prepare the frontend without source maps, use short
+   caching for HTML and long caching for hashed assets. Review the backend
+   and test access controls before changing the mode. **Live permits public
+   access.** It redirects the apex to `www` and routes extensionless React
+   paths to the SPA while preserving media and static object keys. Changing
+   the mode does not update GoDaddy DNS. To restrict access again, return to
+   Validation and confirm the viewer function has propagated.
 
 The 2026-12-30 npm audit with development dependencies omitted found zero
 backend issues. All 35 frontend findings (16 high, 10 moderate, 9 low)
@@ -99,7 +207,7 @@ region. Role names are account-wide. Check for name collisions before creation.
 | --- | --- | --- |
 | oraya-prod-ecs-instance | EC2 launch template through its instance profile | AWS-managed ECS container instance policy |
 | oraya-prod-ecs-execution | ECS task definition execution role | Get ECR auth token, pull oraya-backend, write log streams, inject the backend secret |
-| oraya-prod-ecs-task | Application containers | Data operations on 15 oraya_prod_ tables, queries on 11 indexes, write only under the media prefix |
+| oraya-prod-ecs-task | Backend containers | Data operations on 15 oraya_prod_ tables, queries on 11 indexes, read and write under the media prefix |
 
 The ECS task trust policies limit the source to this account and region.
 The execution role expects an existing log group named `/ecs/oraya-prod-backend`
@@ -152,6 +260,14 @@ save a populated copy in this repository. Leave the local development
 
 ### Backend
 
+For controlled WhatsApp tests set `WHATSAPP_MODE=test`. Verify the Meta test
+sender independently and set both `WHATSAPP_PHONE_NUMBER_ID` and
+`WHATSAPP_TEST_PHONE_NUMBER_ID` to that sender ID. Use comma-separated
+`WHATSAPP_TEST_RECIPIENTS` for designated numbers. An empty list does not
+restrict queued notifications. The OTP path uses separate checks, so limit
+access to the test site and API as well. When switching to production,
+retain the test ID as a safeguard and use a distinct verified live sender.
+
 1. Preserve the generated JWT secrets, OTP pepper and production bucket.
    The allowed origin and media base URL are `https://www.orayabeauty.in`.
    Fill in the blank Razorpay keys, webhook secret and live WhatsApp settings
@@ -192,13 +308,15 @@ Use a clean frontend directory without dotenv files. `REACT_APP_API_URL`
 is `https://api.orayabeauty.in/api`. Future public settings must
 start with `REACT_APP_PUBLIC_`. All values here must be safe for visitors.
 Never enter tokens, private API keys or passwords. The browser never calls
-Secrets Manager. After an edit, rebuild and republish the static files and
-refresh the cached entry point.
+Secrets Manager. After an edit, rebuild and publish a new Nginx image and
+deploy its digest. For a standalone static build for future S3 delivery,
+use the commands below.
 
 ```powershell
 Push-Location beauty-platform-frontend
 npm.cmd ci
 node --test scripts/build-aws.test.cjs
+$env:GENERATE_SOURCEMAP = 'false'
 npm.cmd run build:aws
 Pop-Location
 ```
